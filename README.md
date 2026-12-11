@@ -3,7 +3,7 @@
 > Traders judge their strategy by what actually happened. **WHAT IF?** lets them replay the market and find out what would have happened if they had decided differently.
 
 **Track:** Long Tail — Trading & Financial Markets with CoinGecko Data
-**Live demo:** _add your Vercel URL here_ · **Demo video:** _add your Loom/YouTube link here_
+**Live demo:** https://hackathon-virid-five.vercel.app (try it with a wallet: https://hackathon-virid-five.vercel.app/?wallet=86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY) · **Demo video:** _add your Loom/YouTube link here_
 
 ![Decision Timeline](docs/screenshots/02-pool-decisions.png)
 
@@ -71,7 +71,7 @@ Not financial advice: this is a tool for reviewing past decisions.
 Requirements: Node 20+.
 
 ```bash
-git clone <this repo>
+git clone https://github.com/reactjay/what-if-simulator
 cd what-if-simulator
 npm install
 cp .env.example .env      # add your CoinGecko key (optional, see below)

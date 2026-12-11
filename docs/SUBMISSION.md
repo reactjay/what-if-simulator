@@ -5,8 +5,8 @@
 **One-liner:** Replay any Solana pool, coin, or your own wallet's tokens on CoinGecko history, and see what would have happened if you had made a different decision.
 
 **Links**
-- Live app: <VERCEL_URL>
-- GitHub (public): <REPO_URL>
+- Live app: https://hackathon-virid-five.vercel.app
+- GitHub (public): https://github.com/reactjay/what-if-simulator
 - Demo video (≤3 min): <LOOM_OR_YOUTUBE_URL>
 
 **Description (paste into the form)**

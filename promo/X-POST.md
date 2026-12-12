@@ -1,6 +1,7 @@
 # X post: WHAT if?
 
-Video: `promo/out/whatif-promo.mp4` (1920×1080, 28 s, H.264; upload as is).
+Video: `promo/out/whatif-promo.mp4` (1920×1080, 28 s, H.264 with an original stereo soundtrack at −14 LUFS; upload as is).
+The music and sound effects are synthesized from scratch by `promo/soundtrack.mjs`, so there are no copyright claims.
 Rebuild it: `npm run dev` in one terminal, then `npm run promo` (captures footage from the app, then renders and encodes).
 
 ## Main post (under 280 characters)

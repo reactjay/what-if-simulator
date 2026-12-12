@@ -30,8 +30,13 @@ for (let i = 0; i < times.length; i++) {
 await browser.close();
 
 if (!only) {
+  // original soundtrack, synthesized to the same timings (promo/soundtrack.mjs)
+  execFileSync('node', [path.resolve('promo/soundtrack.mjs')], { stdio: 'inherit' });
   const mp4 = path.join(OUT, 'whatif-promo.mp4');
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, '%05d.jpg'),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', mp4]);
+    '-i', path.join(OUT, 'soundtrack.wav'), '-map', '0:v', '-map', '1:a',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
+    '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-shortest',
+    '-movflags', '+faststart', mp4]);
   console.log('wrote', mp4);
 }

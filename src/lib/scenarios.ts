@@ -1,6 +1,6 @@
 import type { Scenario, ScenarioKind } from './engine';
 
-export const COLORS = ['#e8e6e3', '#f5a524', '#ff5c7a', '#b18cff', '#3ddc97', '#4cc9f0', '#ff8fd8', '#ffd84d', '#8bd3ff', '#c3f73a'];
+export const COLORS = ['#efe9dc', '#e2471a', '#f2b84b', '#8fb8ff', '#a6e27e', '#c79bff', '#5fd4c4', '#ff8fb1', '#d9cfbb', '#7fd1ff'];
 
 export type ParamSpec = { key: string; label: string; min: number; max: number; step: number; suffix?: string; kind?: 'bool' };
 

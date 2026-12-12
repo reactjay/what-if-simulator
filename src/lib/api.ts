@@ -51,8 +51,10 @@ function poolToAsset(p: any): Asset {
 }
 
 export async function trendingPools(): Promise<Asset[]> {
-  const r = await cg('/onchain/networks/solana/trending_pools', { page: 1 });
-  return (r.data ?? []).slice(0, 8).map(poolToAsset);
+  const r = await cg('/onchain/networks/solana/trending_pools', { page: 1, include: 'base_token' });
+  const images = new Map<string, string>();
+  for (const t of r.included ?? []) if (t.attributes?.image_url && t.attributes.image_url !== 'missing.png') images.set(t.id, t.attributes.image_url);
+  return (r.data ?? []).slice(0, 8).map((p: any) => ({ ...poolToAsset(p), image: images.get(p.relationships?.base_token?.data?.id) }) as Asset);
 }
 
 export async function poolInfo(address: string): Promise<PoolInfo> {

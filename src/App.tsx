@@ -1,11 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Timeline, type EquityLine } from './components/Timeline';
-import { WalletPanel } from './components/WalletPanel';
-import { ScenarioCard } from './components/ScenarioCard';
+import { ScenarioCard, AddScenario } from './components/ScenarioCard';
+import { Logo } from './components/Logo';
+import { BranchBackdrop } from './components/BranchBackdrop';
+import { Scrubber } from './components/Scrubber';
+import { Leaderboard } from './components/Leaderboard';
+import { AssetSwitcher } from './components/AssetSwitcher';
+import { AnimatedNumber } from './components/AnimatedNumber';
 import { simulate, perfectExit, periodsPerYear, type Candle, type Scenario, type ScenarioKind, type SimResult, type Timeframe } from './lib/engine';
-import { cg, getStatus, loadCandles, poolInfo, search, trendingPools, POPULAR, type Asset, type PoolInfo } from './lib/api';
-import { defaultScenarios, makeScenario, KINDS } from './lib/scenarios';
+import { getStatus, loadCandles, poolInfo, POPULAR, type Asset, type Holding, type PoolInfo } from './lib/api';
+import { defaultScenarios, makeScenario } from './lib/scenarios';
 import { fmtDate, fmtPct, fmtPrice, fmtQty, fmtSigned, fmtUsd } from './lib/format';
+import { useWallet } from './lib/useWallet';
+
+/** Turns a scenario into the second half of "What if you'd …?" */
+function phrase(s: Scenario, tf: Timeframe): string {
+  const p = s.params as Record<string, number | boolean>;
+  const unit = (k: number) => {
+    const hours = tf === 'day' ? k * 24 : tf === '4h' ? k * 4 : k;
+    return hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? '' : 's'}` : `${hours} hour${hours === 1 ? '' : 's'}`;
+  };
+  switch (s.kind) {
+    case 'hold': return 'just held';
+    case 'partialSell': return `sold ${p.pct}% ${Number(p.afterPeriods) ? `${unit(Number(p.afterPeriods))} in` : 'at entry'}`;
+    case 'shiftEntry': return `bought ${unit(Math.abs(Number(p.periods)))} ${Number(p.periods) < 0 ? 'earlier' : 'later'}`;
+    case 'stopLoss': return p.trailing ? `used a ${p.pct}% trailing stop` : `set a ${p.pct}% stop-loss`;
+    case 'takeProfit': return `taken profit at +${p.pct}%`;
+    case 'volumeExit': return 'sold when volume faded';
+    case 'lp': return 'provided liquidity instead';
+    case 'dca': return `averaged in over ${p.buys} buys`;
+    case 'timeline': return 'followed your own timeline';
+  }
+}
 
 type Saved = { a: Asset; tf: Timeframe; e?: number; cm: 'usd' | 'tokens'; cap: number; tok: number; fee: number; sc: Scenario[]; rp?: number };
 
@@ -47,6 +74,10 @@ export default function App() {
   const [decisionPct, setDecisionPct] = useState(50);
   const [source, setSource] = useState('…');
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
+  const wallet = useWallet();
+  const [palette, setPalette] = useState<{ open: boolean; tab: 'markets' | 'wallet' }>({ open: false, tab: 'markets' });
+  const [toast, setToast] = useState<string | null>(null);
+  const closePalette = useCallback(() => setPalette((p) => ({ ...p, open: false })), []);
   const pendingEntryT = useRef<number | undefined>(saved?.e);
   const pendingReplayT = useRef<number | undefined>(saved?.rp);
 
@@ -218,368 +249,530 @@ export default function App() {
     setAsset(a);
   }
 
-  return (
-    <div className="app">
-      <header className="top">
-        <div className="brand">
-          <span className="logo">WHAT IF?</span>
-          <span className="tag">alternative-history simulator for crypto traders</span>
-        </div>
-        <div className="top-right">
-          <span className={`source src-${source}`} title="Where market data is coming from">
-            {source === 'coingecko-pro' ? 'CoinGecko Pro API' : source === 'coingecko-demo' ? 'CoinGecko Demo API' : source === 'keyless' ? 'CoinGecko public (no key)' : source}
-          </span>
-          <button className="ghost" onClick={() => navigator.clipboard.writeText(location.href)} title="Copy a link to this exact simulation">
-            Share sim
-          </button>
-        </div>
-      </header>
+  function pickHolding(a: Asset, h: Holding) {
+    pickAsset(a, { tokens: h.amount >= 1000 ? Math.round(h.amount) : +h.amount.toPrecision(6), label: `${fmtQty(h.amount)} ${h.symbol ?? ''}`.trim() });
+  }
+  function togglePlay() {
+    if (playing) setPlaying(false);
+    else if (replay && cursorIdx < n - 1) setPlaying(true);
+    else startReplay();
+  }
+  function share() {
+    navigator.clipboard?.writeText(location.href).catch(() => {});
+    setToast('Link copied. Anyone can open this exact counterfactual.');
+  }
 
-      <AssetBar asset={asset} onPick={(a) => pickAsset(a)} />
-
-      <WalletPanel onSimulate={(a, amount, label) => pickAsset(a, { tokens: amount, label })} />
-
-      <main className="grid">
-        <section className="card timeline-card">
-          <div className="card-head">
-            <div>
-              <h2>
-                {asset.image && <img src={asset.image} alt="" className="asset-icon" />}
-                {asset.kind === 'pool' ? asset.poolName ?? asset.name : `${asset.name} (${asset.symbol.toUpperCase()})`}
-                <span className="kind-pill">{asset.kind === 'pool' ? 'Solana DEX pool' : 'Coin'}</span>
-              </h2>
-              <div className="sub">
-                {pool && (
-                  <>
-                    Liquidity {fmtUsd(pool.reserveUsd, true)} · 24h vol {fmtUsd(pool.volume24h, true)}
-                    {pool.dex ? ` · ${pool.dex}` : ''} ·{' '}
-                  </>
-                )}
-                {n > 0 && `${n} candles · ${fmtDate(candles[0].t, intraday)} → ${fmtDate(candles[n - 1].t, intraday)}`}
-              </div>
-            </div>
-            <div className="tf">
-              <button className={logScale ? 'on' : ''} onClick={() => setLogScale(!logScale)} title="Logarithmic price scale">LOG</button>
-              {(['day', '4h', 'hour'] as Timeframe[]).map((t) => (
-                <button key={t} className={t === tf ? 'on' : ''} onClick={() => setTf(t)}>
-                  {t === 'day' ? '1D' : t === '4h' ? '4H' : '1H'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {error && <div className="error">⚠ {error}</div>}
-          {loading && <div className="loading">Reconstructing market history…</div>}
-
-          {n > 0 && (
-            <>
-              <Timeline
-                candles={candles}
-                intrabar={intrabar}
-                lines={lines}
-                cursorIdx={cursorIdx}
-                entryIdx={entryIdx}
-                replay={replay}
-                decisions={timelineScenario?.enabled ? timelineScenario.decisions ?? [] : []}
-                trades={selectedResult?.trades ?? []}
-                tradesColor={selected?.color ?? '#fff'}
-                log={logScale}
-                onCursor={(i) => {
-                  setPlaying(false);
-                  setCursorIdx(i);
-                }}
-              />
-
-              <div className="scrubber">
-                <button className="play" onClick={() => (playing ? setPlaying(false) : replay ? setPlaying(true) : startReplay())} title="Replay history candle by candle">
-                  {playing ? '❚❚' : '▶'}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={n - 1}
-                  value={cursorIdx}
-                  onChange={(e) => {
-                    setPlaying(false);
-                    setCursorIdx(Number(e.target.value));
-                  }}
-                />
-                <div className="cursor-readout">
-                  <b>{fmtDate(candles[cursorIdx].t, intraday)}</b>
-                  <span>{fmtPrice(candles[cursorIdx].c)}</span>
-                </div>
-              </div>
-
-              <div className="decision-bar">
-                <label className="toggle" title="Hide everything after the cursor and make decisions blind, like you did in real life">
-                  <input type="checkbox" checked={replay} onChange={(e) => { setReplay(e.target.checked); setPlaying(false); }} />
-                  Hide the future
-                </label>
-                <span className="sep" />
-                <button onClick={() => setEntryIdx(cursorIdx)}>⚑ Set entry here</button>
-                <span className="sep" />
-                <span className="muted">At cursor:</span>
-                <input className="pct" type="number" min={1} max={100} value={decisionPct} onChange={(e) => setDecisionPct(Math.max(1, Math.min(100, Number(e.target.value))))} />
-                <span className="muted">%</span>
-                <button className="sell" onClick={() => addDecision('sell')}>Sell</button>
-                <button className="buy" onClick={() => addDecision('buy')}>Buy back</button>
-                {(timelineScenario?.decisions?.length ?? 0) > 0 && (
-                  <div className="chips">
-                    {[...(timelineScenario!.decisions ?? [])]
-                      .sort((a, b) => a.idx - b.idx)
-                      .map((d) => (
-                        <span key={d.id} className={`chip ${d.action}`} onClick={() => setCursorIdx(d.idx)}>
-                          {d.action === 'buy' ? 'Buy' : 'Sell'} {d.pct}% · {fmtDate(candles[d.idx]?.t ?? 0, intraday)}
-                          <button
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              updateScenario(timelineScenario!.id, { decisions: timelineScenario!.decisions!.filter((x) => x.id !== d.id) });
-                            }}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </section>
-
-        <aside className="card setup">
-          <h3>Position</h3>
-          {walletLabel && <div className="wallet-note">From your wallet: {walletLabel}</div>}
-          <div className="seg">
-            <button className={capMode === 'usd' ? 'on' : ''} onClick={() => setCapMode('usd')}>USD</button>
-            <button className={capMode === 'tokens' ? 'on' : ''} onClick={() => setCapMode('tokens')}>Tokens</button>
-          </div>
-          {capMode === 'usd' ? (
-            <label className="field">
-              Capital (USD)
-              <input type="number" min={1} value={capital} onChange={(e) => setCapital(Math.max(1, Number(e.target.value)))} />
-            </label>
-          ) : (
-            <label className="field">
-              Amount ({asset.symbol.toUpperCase()})
-              <input type="number" min={0} value={tokens} onChange={(e) => setTokens(Math.max(0, Number(e.target.value)))} />
-            </label>
-          )}
-          <div className="kv">
-            <span>Entry</span>
-            <b>{n ? fmtDate(candles[entryIdx].t, intraday) : '—'}</b>
-          </div>
-          <div className="kv">
-            <span>Entry price</span>
-            <b>{fmtPrice(entryPrice)}</b>
-          </div>
-          <div className="kv">
-            <span>Position value</span>
-            <b>{fmtUsd(capitalUsd)}</b>
-          </div>
-          <label className="field">
-            Fee + slippage per trade (%)
-            <input type="number" min={0} max={10} step={0.05} value={feePct} onChange={(e) => setFeePct(Math.max(0, Number(e.target.value)))} />
-          </label>
-          <p className="hint">
-            Drag the slider or click a chart to move through history. <b>Set entry</b> marks when you bought. Add Sell / Buy-back decisions to build <i>My timeline</i>. Turn on <b>Hide the future</b> and press ▶ to replay blind.
-          </p>
-        </aside>
-
-        <section className="card results">
-          <div className="card-head">
-            <h3>{replay ? `Outcome as of ${n ? fmtDate(candles[viewIdx].t, intraday) : ''}` : 'Outcome today'}</h3>
-            {hold && best && (
-              <div className="insight">
-                {best.vsHold > 0 ? (
-                  <>
-                    <b style={{ color: best.s.color }}>{best.s.name}</b> beats holding by <b className="pos">{fmtSigned(best.vsHold)}</b>.
-                  </>
-                ) : (
-                  <>Holding beat every alternative here.</>
-                )}{' '}
-                {oracle && oracle.multiple > 1.0001 && (
-                  <span className="muted">
-                    Perfect hindsight: sell on {fmtDate(candles[oracle.idx].t, intraday)} at {fmtPrice(oracle.price)} ({oracle.multiple.toFixed(2)}×).
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Scenario</th>
-                <th>Value</th>
-                <th>Return</th>
-                <th>vs Hold</th>
-                <th>Max DD</th>
-                <th>Trades</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={row.s.id} className={row.s.id === selectedId ? 'sel' : ''} onClick={() => setSelectedId(row.s.id)}>
-                  <td>
-                    <span className="dot" style={{ background: row.s.color }} />
-                    {i === 0 && <span className="crown">★</span>}
-                    {row.s.name}
-                  </td>
-                  <td>{fmtUsd(row.value)}</td>
-                  <td className={row.ret >= 0 ? 'pos' : 'neg'}>{fmtPct(row.ret)}</td>
-                  <td className={row.vsHold > 0.005 ? 'pos' : row.vsHold < -0.005 ? 'neg' : 'muted'}>{row.s.id === 'hold' ? '—' : fmtSigned(row.vsHold)}</td>
-                  <td className="neg">{fmtPct(row.mdd, false)}</td>
-                  <td>{row.trades}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {selected && selectedResult && (
-            <div className="log">
-              <h4>
-                <span className="dot" style={{ background: selected.color }} /> {selected.name} — trade log
-              </h4>
-              {selectedResult.lp && (
-                <div className="lp-stats">
-                  Fees earned {fmtUsd(selectedResult.lp.feesEarned)} · Impermanent loss {fmtPct(selectedResult.lp.impermanentLossPct)} vs 50/50 hold
-                  {pool ? ` · fee APR estimated from pool 24h volume / liquidity at ${LP_FEE_TIER * 100}% fee tier` : ''}
-                </div>
-              )}
-              <ul>
-                {selectedResult.trades.map((t, i) => (
-                  <li key={i} className={t.idx > viewIdx ? 'future' : ''} onClick={() => setCursorIdx(t.idx)}>
-                    <span className="when">{fmtDate(candles[t.idx].t, intraday)}</span>
-                    <span className={`side ${t.side}`}>{t.side.toUpperCase()}</span>
-                    <span>
-                      {fmtQty(t.qty)} @ {fmtPrice(t.price)}
-                    </span>
-                    <span className="muted">{t.reason}</span>
-                  </li>
-                ))}
-                {!selectedResult.trades.length && <li className="muted">No trades — add decisions on the timeline.</li>}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <section className="card scenarios">
-          <div className="card-head">
-            <h3>Alternate histories</h3>
-            <select value="" onChange={(e) => e.target.value && addScenario(e.target.value as ScenarioKind)}>
-              <option value="">+ Add scenario</option>
-              {(Object.keys(KINDS) as ScenarioKind[])
-                .filter((k) => k !== 'timeline' && k !== 'hold')
-                .map((k) => (
-                  <option key={k} value={k}>
-                    {KINDS[k].question}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="scenario-list">
-            {scenarios.map((s) => (
-              <ScenarioCard
-                key={s.id}
-                s={s}
-                result={results.get(s.id)}
-                selected={s.id === selectedId}
-                onSelect={() => setSelectedId(s.id)}
-                onChange={(patch) => updateScenario(s.id, patch)}
-                onRemove={s.id === 'hold' || s.kind === 'timeline' ? undefined : () => setScenarios((ss) => ss.filter((x) => x.id !== s.id))}
-              />
-            ))}
-          </div>
-        </section>
-      </main>
-
-      <footer>
-        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="cg-attr">
-          <img src="https://static.coingecko.com/s/coingecko-logo-8903d34ce19ca4be1c81f0db30e924154750d208683fad7ae6f2ce06c76d0a56.png" alt="CoinGecko" />
-          Data provided by CoinGecko
-        </a>
-        <span className="muted">
-          Simulations use historical CoinGecko prices &amp; volume with no look-ahead. Coin series are evaluated on candle closes; DEX pool series use intrabar high/low for stops. Not financial advice.
-        </span>
-      </footer>
-    </div>
-  );
-}
-
-function AssetBar({ asset, onPick }: { asset: Asset; onPick: (a: Asset) => void }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<Asset[] | null>(null);
-  const [trending, setTrending] = useState<Asset[]>([]);
-  const [busy, setBusy] = useState(false);
-
+  // keyboard: ⌘K palette, space play/pause
   useEffect(() => {
-    trendingPools().then(setTrending).catch(() => setTrending([]));
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName ?? '');
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette({ open: true, tab: 'markets' });
+      } else if (e.key === ' ' && !typing && !palette.open && n > 0) {
+        e.preventDefault();
+        togglePlay();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // wallet passed via ?wallet= opens straight onto the holdings
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('wallet')) setPalette({ open: true, tab: 'wallet' });
   }, []);
 
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setResults(null);
-      return;
-    }
-    const t = setTimeout(async () => {
-      setBusy(true);
-      try {
-        // A pasted Solana address: treat as pool address, or resolve token -> top pool
-        if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q.trim())) {
-          const addr = q.trim();
-          const tok = await cg(`/onchain/networks/solana/tokens/multi/${addr}`, { include: 'top_pools' }).catch(() => null);
-          const t0 = tok?.data?.[0];
-          if (t0) {
-            const a = t0.attributes;
-            const top = t0.relationships?.top_pools?.data?.[0]?.id?.replace(/^solana_/, '');
-            const out: Asset[] = [];
-            if (a.coingecko_coin_id) out.push({ kind: 'coin', id: a.coingecko_coin_id, symbol: a.symbol, name: a.name, image: a.image_url });
-            if (top) out.push({ kind: 'pool', address: top, symbol: a.symbol, name: `${a.symbol} top pool`, poolName: `${a.symbol} · top Solana pool`, image: a.image_url });
-            setResults(out);
-          } else setResults([{ kind: 'pool', address: addr, symbol: '?', name: 'Pool ' + addr.slice(0, 6) + '…', poolName: 'Pool ' + addr.slice(0, 6) + '…' }]);
-        } else setResults(await search(q.trim()));
-      } catch {
-        setResults([]);
-      } finally {
-        setBusy(false);
-      }
-    }, 350);
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [toast]);
 
-  const isActive = (a: Asset) => (a.kind === 'coin' && asset.kind === 'coin' && a.id === asset.id) || (a.kind === 'pool' && asset.kind === 'pool' && a.address === asset.address);
-  const chip = (a: Asset, key: string) => (
-    <button key={key} className={`asset-chip ${isActive(a) ? 'on' : ''}`} onClick={() => { onPick(a); setQ(''); }}>
-      {a.image && <img src={a.image} alt="" />}
-      {a.kind === 'pool' ? a.poolName ?? a.name : a.symbol.toUpperCase()}
-      {a.kind === 'pool' && <i>pool</i>}
-    </button>
-  );
+  const lastPrice = n ? candles[viewIdx].c : 0;
+  const sinceEntry = entryPrice ? (lastPrice / entryPrice - 1) * 100 : 0;
+  const holdRow = rows.find((r) => r.s.id === 'hold');
+  const winner = best && best.vsHold > 0.005 ? best : null;
+  const assetTitle = asset.kind === 'pool' ? asset.poolName ?? asset.name : asset.name;
+  const decisions = timelineScenario?.enabled ? timelineScenario.decisions ?? [] : [];
+  const ease = [0.22, 1, 0.36, 1] as const;
+  const rise = (d: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.7, delay: d, ease } });
 
   return (
-    <div className="asset-bar">
-      <div className="search">
-        <input placeholder="Search a coin, Solana pool, or paste a token / pool address…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {busy && <span className="spin" />}
-        {results && (
-          <div className="dropdown">
-            {results.length === 0 && <div className="muted pad">No matches</div>}
-            {results.map((a, i) => (
-              <button key={i} onClick={() => { onPick(a); setQ(''); }}>
-                {a.image && <img src={a.image} alt="" />}
-                <b>{a.kind === 'pool' ? a.poolName ?? a.name : a.symbol.toUpperCase()}</b>
-                <span className="muted">{a.kind === 'pool' ? 'Solana DEX pool' : a.name}</span>
-              </button>
-            ))}
+    <MotionConfig reducedMotion="user">
+      <div className="app">
+        <div className="grain" aria-hidden />
+
+        <motion.header className="nav" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
+          <Logo />
+          <nav className="nav-mid">
+            <span>
+              <i>01</i> Simulator
+            </span>
+            <a href="#method">
+              <i>02</i> Method
+            </a>
+            <a href="https://github.com/reactjay/what-if-simulator" target="_blank" rel="noreferrer">
+              <i>03</i> Source
+            </a>
+          </nav>
+          <div className="nav-right">
+            <span className={`src src-${source}`} title="Where market data comes from">
+              <span className="live-dot" />
+              {source === 'coingecko-pro' ? 'CoinGecko Pro' : source === 'coingecko-demo' ? 'CoinGecko Demo' : source === 'keyless' ? 'CoinGecko Public' : 'Connecting'}
+            </span>
+            <button className="btn ghost" onClick={share}>
+              Share sim
+            </button>
+            <motion.button className={`btn ${wallet.address ? 'wallet-on' : 'primary'}`} whileTap={{ scale: 0.97 }} onClick={() => setPalette({ open: true, tab: 'wallet' })}>
+              {wallet.address ? (
+                <>
+                  <span className="sol-dot" />
+                  {wallet.address.slice(0, 4)}…{wallet.address.slice(-4)}
+                </>
+              ) : (
+                <>Connect wallet</>
+              )}
+            </motion.button>
           </div>
-        )}
+        </motion.header>
+
+        <section className="hero">
+          <BranchBackdrop />
+          <div className="hero-left">
+            <motion.div className="eyebrow" {...rise(0.1)}>
+              <i>01</i> Alternate history of
+            </motion.div>
+            <motion.button className="asset-btn" onClick={() => setPalette({ open: true, tab: 'markets' })} {...rise(0.18)} whileHover={{ x: 4 }}>
+              {asset.image && <img src={asset.image} alt="" />}
+              <span className="asset-name">{assetTitle}</span>
+              <span className="asset-switch">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                  <path d="M3.5 5.5 L7 2 L10.5 5.5 M3.5 8.5 L7 12 L10.5 8.5" stroke="currentColor" fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <kbd>⌘K</kbd>
+              </span>
+            </motion.button>
+            <motion.div className="asset-meta" {...rise(0.26)}>
+              <span>
+                <label>{replay ? 'Price at cursor' : 'Price'}</label>
+                <b>{n ? fmtPrice(lastPrice) : '—'}</b>
+              </span>
+              <span>
+                <label>Since entry</label>
+                <b className={sinceEntry >= 0 ? 'up' : 'down'}>{n ? fmtPct(sinceEntry) : '—'}</b>
+              </span>
+              {pool ? (
+                <>
+                  <span>
+                    <label>Liquidity</label>
+                    <b>{fmtUsd(pool.reserveUsd, true)}</b>
+                  </span>
+                  <span>
+                    <label>24h volume</label>
+                    <b>{fmtUsd(pool.volume24h, true)}</b>
+                  </span>
+                </>
+              ) : (
+                <span>
+                  <label>Series</label>
+                  <b>{n ? `${n} candles` : '—'}</b>
+                </span>
+              )}
+              <span>
+                <label>Type</label>
+                <b>{asset.kind === 'pool' ? `Solana pool${pool?.dex ? ` · ${pool.dex}` : ''}` : 'Coin'}</b>
+              </span>
+            </motion.div>
+            {walletLabel && (
+              <motion.div className="wallet-badge" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
+                <span className="sol-dot" /> Your wallet · {walletLabel}
+              </motion.div>
+            )}
+          </div>
+
+          <div className="hero-right">
+            <motion.div className="eyebrow" {...rise(0.3)}>
+              <i>02</i> The verdict {replay && n ? `· as of ${fmtDate(candles[viewIdx].t, intraday)}` : ''}
+            </motion.div>
+              <motion.div
+                key={(winner?.s.id ?? 'hold') + tf}
+                className="verdict"
+                initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                transition={{ duration: 0.5, ease }}
+              >
+                {winner ? (
+                  <h1>
+                    What if you’d <em style={{ ['--c' as string]: winner.s.color }}>{phrase(winner.s, tf)}</em>?
+                  </h1>
+                ) : (
+                  <h1>
+                    Holding was <em>the right call</em>.
+                  </h1>
+                )}
+              </motion.div>
+            <motion.div className="verdict-num" {...rise(0.45)}>
+              {winner ? (
+                <>
+                  <b className="up">
+                    <AnimatedNumber value={winner.vsHold} format={fmtSigned} />
+                  </b>
+                  <span>
+                    more than holding
+                    <br />
+                    {holdRow ? `which ${holdRow.ret >= 0 ? 'made' : 'lost'} ${fmtPct(Math.abs(holdRow.ret), false)}` : ''}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b>{holdRow ? fmtPct(holdRow.ret) : '—'}</b>
+                  <span>
+                    no alternative here
+                    <br />
+                    beat simply holding
+                  </span>
+                </>
+              )}
+            </motion.div>
+            {oracle && oracle.multiple > 1.0001 && n > 0 && (
+              <motion.p className="hindsight" {...rise(0.55)}>
+                Perfect hindsight: sell {fmtDate(candles[oracle.idx].t, intraday)} at {fmtPrice(oracle.price)} for {oracle.multiple.toFixed(2)}×.
+              </motion.p>
+            )}
+          </div>
+        </section>
+
+        <main className="layout">
+          <motion.section className="panel chart-panel" {...rise(0.35)}>
+            <div className="panel-head">
+              <div className="eyebrow">
+                <i>03</i> Decision timeline
+              </div>
+              <div className="tools">
+                <div className="seg">
+                  {(['day', '4h', 'hour'] as Timeframe[]).map((t) => (
+                    <button key={t} className={t === tf ? 'on' : ''} onClick={() => setTf(t)}>
+                      {t === tf && <motion.span className="seg-bg" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 32 }} />}
+                      <span>{t === 'day' ? '1D' : t === '4h' ? '4H' : '1H'}</span>
+                    </button>
+                  ))}
+                </div>
+                <button className={`chip-toggle ${logScale ? 'on' : ''}`} onClick={() => setLogScale(!logScale)} title="Logarithmic price scale">
+                  LOG
+                </button>
+              </div>
+            </div>
+
+            <div className="chart-shell">
+              {n > 0 && (
+                <Timeline
+                  candles={candles}
+                  intrabar={intrabar}
+                  lines={lines}
+                  cursorIdx={cursorIdx}
+                  entryIdx={entryIdx}
+                  replay={replay}
+                  decisions={decisions}
+                  trades={selectedResult?.trades ?? []}
+                  tradesColor={selected?.color ?? '#efe9dc'}
+                  log={logScale}
+                  onCursor={(i) => {
+                    setPlaying(false);
+                    setCursorIdx(i);
+                  }}
+                />
+              )}
+              <AnimatePresence>
+                {(loading || error || n === 0) && (
+                  <motion.div className={`chart-overlay ${error ? 'err' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    {error ? (
+                      <p>{error}</p>
+                    ) : (
+                      <>
+                        <div className="loader-line" />
+                        <p>Reconstructing market history from CoinGecko…</p>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {n > 0 && (
+              <>
+                <Scrubber
+                  candles={candles}
+                  cursor={cursorIdx}
+                  entry={entryIdx}
+                  decisions={decisions}
+                  replay={replay}
+                  playing={playing}
+                  intraday={intraday}
+                  onCursor={(i) => {
+                    setPlaying(false);
+                    setCursorIdx(i);
+                  }}
+                  onTogglePlay={togglePlay}
+                />
+
+                <div className="decide">
+                  <button
+                    className={`blind ${replay ? 'on' : ''}`}
+                    role="switch"
+                    aria-checked={replay}
+                    onClick={() => {
+                      setReplay(!replay);
+                      setPlaying(false);
+                    }}
+                    title="Hide everything after the cursor and decide blind, the way you had to in real life"
+                  >
+                    <span className="switch-ui">
+                      <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 32 }} />
+                    </span>
+                    Hide the future
+                  </button>
+                  <span className="vr" />
+                  <button className="btn ghost" onClick={() => setEntryIdx(cursorIdx)}>
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                      <path d="M2.5 11 V1.5 H9.5 L8 4 L9.5 6.5 H2.5" stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinejoin="round" />
+                    </svg>
+                    Set entry here
+                  </button>
+                  <span className="vr" />
+                  <span className="pct-pick">
+                    {[25, 50, 100].map((v) => (
+                      <button key={v} className={decisionPct === v ? 'on' : ''} onClick={() => setDecisionPct(v)}>
+                        {v}%
+                      </button>
+                    ))}
+                  </span>
+                  <motion.button className="btn sell" whileTap={{ scale: 0.95 }} onClick={() => addDecision('sell')}>
+                    Sell {decisionPct}%
+                  </motion.button>
+                  <motion.button className="btn buy" whileTap={{ scale: 0.95 }} onClick={() => addDecision('buy')}>
+                    Buy back {decisionPct}%
+                  </motion.button>
+                  <span className="kbd-hint">
+                    <kbd>space</kbd> play · <kbd>←</kbd>
+                    <kbd>→</kbd> step
+                  </span>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {decisions.length > 0 && (
+                    <motion.div className="chips" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+                      <AnimatePresence>
+                        {[...decisions]
+                          .sort((a, b) => a.idx - b.idx)
+                          .map((d) => (
+                            <motion.span
+                              layout
+                              key={d.id}
+                              className={`chip ${d.action}`}
+                              initial={{ opacity: 0, scale: 0.8 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.8 }}
+                              onClick={() => setCursorIdx(d.idx)}
+                            >
+                              <b>{d.action === 'buy' ? 'BUY' : 'SELL'}</b> {d.pct}% · {fmtDate(candles[d.idx]?.t ?? 0, intraday)}
+                              <button
+                                aria-label="Remove decision"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  updateScenario(timelineScenario!.id, { decisions: timelineScenario!.decisions!.filter((x) => x.id !== d.id) });
+                                }}
+                              >
+                                ×
+                              </button>
+                            </motion.span>
+                          ))}
+                      </AnimatePresence>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+          </motion.section>
+
+          <motion.aside className="panel board-panel" {...rise(0.45)}>
+            <div className="panel-head">
+              <div className="eyebrow">
+                <i>04</i> Leaderboard
+              </div>
+              <span className="mono-dim">{n ? `${replay ? 'as of' : 'to'} ${fmtDate(candles[viewIdx].t, intraday)}` : ''}</span>
+            </div>
+            <Leaderboard rows={rows} selectedId={selectedId} onSelect={setSelectedId} viewIdx={viewIdx} capital={capitalUsd} />
+            <p className="board-foot">
+              Every history starts with the same {fmtUsd(capitalUsd)} and pays {feePct}% per trade. Bars show the gap to holding.
+            </p>
+          </motion.aside>
+
+          <motion.section className="panel scen-panel" {...rise(0.5)}>
+            <div className="panel-head">
+              <div className="eyebrow">
+                <i>05</i> Alternate histories
+              </div>
+              <span className="mono-dim">{scenarios.filter((s) => s.enabled).length} active</span>
+            </div>
+            <div className="sc-grid">
+              <AnimatePresence>
+                {scenarios.map((s, i) => (
+                  <ScenarioCard
+                    key={s.id}
+                    s={s}
+                    index={i}
+                    result={results.get(s.id)}
+                    selected={s.id === selectedId}
+                    onSelect={() => setSelectedId(s.id)}
+                    onChange={(patch) => updateScenario(s.id, patch)}
+                    onRemove={s.id === 'hold' || s.kind === 'timeline' ? undefined : () => setScenarios((ss) => ss.filter((x) => x.id !== s.id))}
+                  />
+                ))}
+              </AnimatePresence>
+              <AddScenario onAdd={(k: ScenarioKind) => addScenario(k)} />
+            </div>
+          </motion.section>
+
+          <div className="side-stack">
+            <motion.section className="panel position" {...rise(0.55)}>
+              <div className="panel-head">
+                <div className="eyebrow">
+                  <i>06</i> Position
+                </div>
+                <div className="seg small">
+                  {(['usd', 'tokens'] as const).map((m) => (
+                    <button key={m} className={capMode === m ? 'on' : ''} onClick={() => setCapMode(m)}>
+                      {capMode === m && <motion.span className="seg-bg" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} />}
+                      <span>{m === 'usd' ? 'USD' : 'Tokens'}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="big-input">
+                <span>{capMode === 'usd' ? '$' : asset.symbol.toUpperCase()}</span>
+                {capMode === 'usd' ? (
+                  <input type="number" min={1} value={capital} onChange={(e) => setCapital(Math.max(1, Number(e.target.value)))} />
+                ) : (
+                  <input type="number" min={0} value={tokens} onChange={(e) => setTokens(Math.max(0, Number(e.target.value)))} />
+                )}
+              </label>
+              <dl className="kv">
+                <dt>Entry</dt>
+                <dd>{n ? fmtDate(candles[entryIdx].t, intraday) : '—'}</dd>
+                <dt>Entry price</dt>
+                <dd>{fmtPrice(entryPrice)}</dd>
+                <dt>Position value</dt>
+                <dd>{fmtUsd(capitalUsd)}</dd>
+                <dt>Fee + slippage</dt>
+                <dd>
+                  <span className="mini-step">
+                    <button onClick={() => setFeePct(Math.max(0, +(feePct - 0.05).toFixed(2)))}>−</button>
+                    {feePct.toFixed(2)}%
+                    <button onClick={() => setFeePct(+(feePct + 0.05).toFixed(2))}>+</button>
+                  </span>
+                </dd>
+              </dl>
+            </motion.section>
+
+            <motion.section className="panel log" {...rise(0.6)}>
+              <div className="panel-head">
+                <div className="eyebrow">
+                  <i>07</i> Trade log
+                </div>
+                {selected && (
+                  <span className="log-who" style={{ ['--c' as string]: selected.color }}>
+                    <i className="swatch" />
+                    {selected.name}
+                  </span>
+                )}
+              </div>
+              {selectedResult?.lp && (
+                <div className="lp-note">
+                  Fees earned <b>{fmtUsd(selectedResult.lp.feesEarned)}</b> · Impermanent loss <b className="down">{fmtPct(selectedResult.lp.impermanentLossPct)}</b>
+                  {pool ? ` · APR from pool volume ÷ liquidity at ${LP_FEE_TIER * 100}% fee tier` : ''}
+                </div>
+              )}
+              <ul className="fills">
+                <AnimatePresence initial={false}>
+                  {(selectedResult?.trades ?? []).map((t, i) => (
+                    <motion.li
+                      key={`${selectedId}-${i}-${t.idx}`}
+                      className={t.idx > viewIdx ? 'future' : ''}
+                      onClick={() => setCursorIdx(t.idx)}
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ delay: i * 0.03 }}
+                    >
+                      <span className={`side ${t.side}`}>{t.side === 'lp-in' ? 'LP' : t.side.toUpperCase()}</span>
+                      <span className="when">{n ? fmtDate(candles[t.idx].t, intraday) : ''}</span>
+                      <span className="what">
+                        {fmtQty(t.qty)} @ {fmtPrice(t.price)}
+                      </span>
+                      <span className="why">{t.reason}</span>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+                {selectedResult && !selectedResult.trades.length && <li className="empty">No fills yet. Add decisions on the timeline.</li>}
+              </ul>
+            </motion.section>
+          </div>
+        </main>
+
+        <footer id="method">
+          <div className="foot-mark">
+            What <em>if?</em>
+          </div>
+          <div className="foot-cols">
+            <div>
+              <h4>
+                <i>A</i> Data
+              </h4>
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="cg">
+                <img src="https://static.coingecko.com/s/coingecko-logo-8903d34ce19ca4be1c81f0db30e924154750d208683fad7ae6f2ce06c76d0a56.png" alt="CoinGecko" />
+              </a>
+              <p>Data provided by CoinGecko: onchain pool OHLCV, pool and token data, market charts, search and trending pools.</p>
+            </div>
+            <div>
+              <h4>
+                <i>B</i> Method
+              </h4>
+              <p>Candle-by-candle replay with no look-ahead. Fees and slippage on every fill. Pool series fill stops intrabar; coin series use closes. LP is modelled as x·y=k against USDC.</p>
+            </div>
+            <div>
+              <h4>
+                <i>C</i> Solana
+              </h4>
+              <p>Holdings are read from mainnet (SOL, SPL and Token-2022) and simulated at your real position size. Not financial advice.</p>
+            </div>
+          </div>
+          <div className="foot-base">
+            <span>Built for Long Tail · CoinGecko × Solana</span>
+            <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">
+              Charts by TradingView Lightweight Charts
+            </a>
+          </div>
+        </footer>
+
+        <AssetSwitcher
+          open={palette.open}
+          initialTab={palette.tab}
+          onClose={closePalette}
+          asset={asset}
+          wallet={wallet}
+          onPick={(a) => pickAsset(a)}
+          onPickHolding={pickHolding}
+        />
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div className="toast" initial={{ opacity: 0, y: 20, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, y: 20, x: '-50%' }}>
+              <span className="live-dot" /> {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      <div className="chips-row">
-        <span className="muted label">Popular</span>
-        {POPULAR.map((a) => chip(a, a.kind === 'coin' ? a.id : a.address))}
-        {trending.length > 0 && <span className="muted label">Trending on Solana</span>}
-        {trending.slice(0, 5).map((a, i) => chip(a, 't' + i))}
-      </div>
-    </div>
+    </MotionConfig>
   );
 }

@@ -29,14 +29,34 @@ type Props = {
   log: boolean;
 };
 
+// Brand palette (mirrors CSS tokens): ink / ivory / signal.
+const IVORY = '#efe9dc';
+const SIGNAL = '#e2471a';
+const MUTED = '#9a9286';
+const crossLine = { color: 'rgba(239,233,220,0.35)', width: 1 as const, style: 3 as const, labelBackgroundColor: '#2a2621' };
 const base = {
-  layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#8b8f98', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11 },
-  grid: { vertLines: { color: 'rgba(255,255,255,0.04)' }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
-  rightPriceScale: { borderColor: 'rgba(255,255,255,0.08)', minimumWidth: 84 },
-  timeScale: { borderColor: 'rgba(255,255,255,0.08)', rightOffset: 4 },
-  crosshair: { mode: CrosshairMode.Normal },
+  layout: {
+    background: { type: ColorType.Solid, color: 'transparent' },
+    textColor: MUTED,
+    fontFamily: "'Fragment Mono', ui-monospace, monospace",
+    fontSize: 10.5,
+    attributionLogo: false,
+  },
+  grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(239,233,220,0.045)' } },
+  rightPriceScale: { borderVisible: false, minimumWidth: 86 },
+  timeScale: { borderVisible: false, rightOffset: 4 },
+  crosshair: { mode: CrosshairMode.Normal, vertLine: crossLine, horzLine: crossLine },
+  // let the page scroll normally over the charts; drag to pan, pinch / axis-drag to zoom
+  handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: false } },
   autoSize: true,
 };
+
+function fade(hex: string, a: number) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 export function Timeline(p: Props) {
   const priceEl = useRef<HTMLDivElement>(null);
@@ -127,9 +147,15 @@ export function Timeline(p: Props) {
     if (c.vol) c.price.removeSeries(c.vol);
     const prec = pricePrecision(p.candles.length ? p.candles[p.candles.length - 1].c : 1);
     const priceFormat = { type: 'price' as const, precision: prec, minMove: Math.pow(10, -prec) };
+    // prices can't go below zero: clamp the autoscale floor so tiny-priced tokens never show negative ticks
+    const autoscaleInfoProvider = (orig: () => any) => {
+      const r = orig();
+      if (r?.priceRange) r.priceRange.minValue = Math.max(0, r.priceRange.minValue);
+      return r;
+    };
     c.priceSeries = p.intrabar
-      ? c.price.addCandlestickSeries({ upColor: '#3ddc97', downColor: '#ff5c7a', borderVisible: false, wickUpColor: '#3ddc97', wickDownColor: '#ff5c7a', priceFormat })
-      : c.price.addAreaSeries({ lineColor: '#e8e6e3', topColor: 'rgba(232,230,227,0.18)', bottomColor: 'rgba(232,230,227,0)', lineWidth: 2, priceFormat });
+      ? c.price.addCandlestickSeries({ upColor: IVORY, downColor: SIGNAL, borderVisible: false, wickUpColor: 'rgba(239,233,220,0.6)', wickDownColor: 'rgba(226,71,26,0.7)', priceFormat, autoscaleInfoProvider })
+      : c.price.addAreaSeries({ lineColor: IVORY, topColor: 'rgba(239,233,220,0.16)', bottomColor: 'rgba(239,233,220,0)', lineWidth: 2, priceFormat, crosshairMarkerBackgroundColor: SIGNAL, crosshairMarkerBorderColor: IVORY, autoscaleInfoProvider });
     c.vol = c.price.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
     c.price.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     c.priceSeries.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
@@ -148,13 +174,13 @@ export function Timeline(p: Props) {
         !visible(i) ? { time: time(i) } : p.intrabar ? { time: time(i), open: k.o, high: k.h, low: k.l, close: k.c } : { time: time(i), value: k.c },
       ),
     );
-    c.vol.setData(p.candles.map((k, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: k.v, color: k.c >= k.o ? 'rgba(61,220,151,0.28)' : 'rgba(255,92,122,0.28)' })));
+    c.vol.setData(p.candles.map((k, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: k.v, color: k.c >= k.o ? 'rgba(239,233,220,0.16)' : 'rgba(226,71,26,0.32)' })));
 
     const markers: SeriesMarker<Time>[] = [];
-    if (p.candles[p.entryIdx] && visible(p.entryIdx)) markers.push({ time: time(p.entryIdx), position: 'belowBar', color: '#e8e6e3', shape: 'arrowUp', text: 'ENTRY' });
+    if (p.candles[p.entryIdx] && visible(p.entryIdx)) markers.push({ time: time(p.entryIdx), position: 'belowBar', color: IVORY, shape: 'arrowUp', text: 'ENTRY' });
     for (const d of p.decisions) {
       if (!p.candles[d.idx] || !visible(d.idx)) continue;
-      markers.push({ time: time(d.idx), position: d.action === 'buy' ? 'belowBar' : 'aboveBar', color: '#f5a524', shape: 'square', text: `${d.action === 'buy' ? 'BUY' : 'SELL'} ${d.pct}%` });
+      markers.push({ time: time(d.idx), position: d.action === 'buy' ? 'belowBar' : 'aboveBar', color: SIGNAL, shape: 'circle', text: `${d.action === 'buy' ? 'BUY' : 'SELL'} ${d.pct}%` });
     }
     for (const t of p.trades) {
       if (!visible(t.idx) || t.reason === 'Entry' || t.reason.startsWith('Decision')) continue;
@@ -175,7 +201,7 @@ export function Timeline(p: Props) {
         s = c.eq.addLineSeries({ lineWidth: 2, priceLineVisible: false, lastValueVisible: true, priceFormat: { type: 'price', precision: 0, minMove: 1 } });
         c.lines.set(l.id, s);
       }
-      s.applyOptions({ color: l.color, lineWidth: l.emphasize ? 3 : 2, title: '' });
+      s.applyOptions({ color: l.emphasize || l.id === 'hold' ? l.color : fade(l.color, 0.5), lineWidth: l.emphasize ? 3 : l.id === 'hold' ? 2 : 1.5 as any, lineStyle: l.id === 'hold' ? 2 : 0, title: '' });
       s.setData(l.equity.map((v, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: v })));
     }
     requestAnimationFrame(placeCursor);
@@ -198,12 +224,16 @@ export function Timeline(p: Props) {
       <div className="chart-wrap price">
         <div ref={priceEl} className="chart" />
         <div ref={cursorPrice} className="cursor-line" />
-        <span className="chart-label">PRICE · VOLUME</span>
+        <span className="chart-label">
+          <i>01</i> Price &amp; volume
+        </span>
       </div>
       <div className="chart-wrap equity">
         <div ref={eqEl} className="chart" />
         <div ref={cursorEq} className="cursor-line" />
-        <span className="chart-label">PORTFOLIO VALUE BY SCENARIO (USD)</span>
+        <span className="chart-label">
+          <i>02</i> Portfolio value by alternate history · USD
+        </span>
       </div>
     </div>
   );

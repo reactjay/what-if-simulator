@@ -242,14 +242,14 @@ export function Timeline(p: Props) {
         <div ref={priceEl} className="chart" />
         <div ref={cursorPrice} className="cursor-line" />
         <span className="chart-label">
-          <i>01</i> Price &amp; volume
+          Price &amp; volume
         </span>
       </div>
       <div className="chart-wrap equity">
         <div ref={eqEl} className="chart" />
         <div ref={cursorEq} className="cursor-line" />
         <span className="chart-label">
-          <i>02</i> Portfolio value by alternate history · USD
+          Portfolio value under each strategy · USD
         </span>
       </div>
     </div>

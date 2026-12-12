@@ -52,6 +52,7 @@ function writeHash(s: Saved) {
 const LP_FEE_TIER = 0.0025; // standard Raydium/Orca CPMM-style fee tier used for the APR estimate
 
 export default function App() {
+  const [showOff, setShowOff] = useState(false);
   const saved = useMemo(readHash, []);
   const [asset, setAsset] = useState<Asset>(saved?.a ?? POPULAR[0]);
   const [tf, setTf] = useState<Timeframe>(saved?.tf ?? 'day');
@@ -314,14 +315,9 @@ export default function App() {
         <motion.header className="nav" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
           <Logo />
           <nav className="nav-mid">
-            <span>
-              <i>01</i> Simulator
-            </span>
-            <a href="#method">
-              <i>02</i> Method
-            </a>
+            <a href="#method">How it works</a>
             <a href="https://github.com/reactjay/what-if-simulator" target="_blank" rel="noreferrer">
-              <i>03</i> Source
+              Source
             </a>
           </nav>
           <div className="nav-right">
@@ -365,7 +361,7 @@ export default function App() {
           <BranchBackdrop />
           <div className="hero-left">
             <motion.div className="eyebrow" {...rise(0.1)}>
-              <i>01</i> Alternate history of
+              Asset
             </motion.div>
             <motion.button className="asset-btn" onClick={() => setPalette({ open: true, tab: 'markets' })} {...rise(0.18)} whileHover={{ x: 4 }}>
               {asset.image && <img src={asset.image} alt="" />}
@@ -417,7 +413,7 @@ export default function App() {
 
           <div className="hero-right">
             <motion.div className="eyebrow" {...rise(0.3)}>
-              <i>02</i> The verdict {replay && n ? `· as of ${fmtDate(candles[viewIdx].t, intraday)}` : ''}
+              The verdict {replay && n ? `· as of ${fmtDate(candles[viewIdx].t, intraday)}` : ''}
             </motion.div>
               <motion.div
                 key={(winner?.s.id ?? 'hold') + tf}
@@ -467,12 +463,27 @@ export default function App() {
           </div>
         </section>
 
+        <ol className="steps" aria-label="How to use">
+          <li>
+            <b>1</b>
+            <span>
+              <button className="link" onClick={() => setPalette({ open: true, tab: 'markets' })}>Pick a coin</button> or connect your wallet
+            </span>
+          </li>
+          <li>
+            <b>2</b>
+            <span>Drag the chart to any day, then press <em>Sell</em> or <em>Buy back</em></span>
+          </li>
+          <li>
+            <b>3</b>
+            <span>See which choice beat simply holding</span>
+          </li>
+        </ol>
+
         <main className="layout">
           <motion.section className="panel chart-panel" {...rise(0.35)}>
             <div className="panel-head">
-              <div className="eyebrow">
-                <i>03</i> Decision timeline
-              </div>
+              <div className="eyebrow">Price history</div>
               <div className="tools">
                 <div className="seg">
                   {(['day', '4h', 'hour'] as Timeframe[]).map((t) => (
@@ -542,30 +553,7 @@ export default function App() {
                 />
 
                 <div className="decide">
-                  <button
-                    className={`blind ${replay ? 'on' : ''}`}
-                    role="switch"
-                    aria-checked={replay}
-                    onClick={() => {
-                      setReplay(!replay);
-                      setPlaying(false);
-                    }}
-                    title="Hide everything after the cursor and decide blind, the way you had to in real life"
-                  >
-                    <span className="switch-ui">
-                      <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 32 }} />
-                    </span>
-                    Hide the future
-                  </button>
-                  <span className="vr" />
-                  <button className="btn ghost" onClick={() => setEntryIdx(cursorIdx)}>
-                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                      <path d="M2.5 11 V1.5 H9.5 L8 4 L9.5 6.5 H2.5" stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinejoin="round" />
-                    </svg>
-                    Set entry here
-                  </button>
-                  <span className="vr" />
-                  <span className="pct-pick">
+                  <span className="pct-pick" aria-label="How much to trade">
                     {[25, 50, 100].map((v) => (
                       <button key={v} className={decisionPct === v ? 'on' : ''} onClick={() => setDecisionPct(v)}>
                         {v}%
@@ -578,9 +566,25 @@ export default function App() {
                   <motion.button className="btn buy" whileTap={{ scale: 0.95 }} onClick={() => addDecision('buy')}>
                     Buy back {decisionPct}%
                   </motion.button>
-                  <span className="kbd-hint">
-                    <kbd>space</kbd> play · <kbd>←</kbd>
-                    <kbd>→</kbd> step
+                  <span className="decide-more">
+                    <button className="link" onClick={() => setEntryIdx(cursorIdx)} title="Start every strategy from the day under the cursor">
+                      Start here
+                    </button>
+                    <button
+                      className={`blind ${replay ? 'on' : ''}`}
+                      role="switch"
+                      aria-checked={replay}
+                      onClick={() => {
+                        setReplay(!replay);
+                        setPlaying(false);
+                      }}
+                      title="Hide everything after the cursor and decide blind, the way you had to in real life"
+                    >
+                      <span className="switch-ui">
+                        <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 32 }} />
+                      </span>
+                      Hide the future
+                    </button>
                   </span>
                 </div>
 
@@ -622,9 +626,7 @@ export default function App() {
 
           <motion.aside className="panel board-panel" {...rise(0.45)}>
             <div className="panel-head">
-              <div className="eyebrow">
-                <i>04</i> Leaderboard
-              </div>
+              <div className="eyebrow">Results vs. holding</div>
               <span className="mono-dim">{n ? `${replay ? 'as of' : 'to'} ${fmtDate(candles[viewIdx].t, intraday)}` : ''}</span>
             </div>
             <Leaderboard rows={rows} selectedId={selectedId} onSelect={setSelectedId} viewIdx={viewIdx} capital={capitalUsd} />
@@ -635,14 +637,12 @@ export default function App() {
 
           <motion.section className="panel scen-panel" {...rise(0.5)}>
             <div className="panel-head">
-              <div className="eyebrow">
-                <i>05</i> Alternate histories
-              </div>
-              <span className="mono-dim">{scenarios.filter((s) => s.enabled).length} active</span>
+              <div className="eyebrow">Strategies</div>
+              <span className="mono-dim">Click a card to change its settings</span>
             </div>
             <div className="sc-grid">
               <AnimatePresence>
-                {shown.map((s, i) => (
+                {shown.filter((s) => s.enabled || showOff).map((s, i) => (
                   <ScenarioCard
                     key={s.id}
                     s={s}
@@ -657,14 +657,17 @@ export default function App() {
               </AnimatePresence>
               <AddScenario onAdd={(k: ScenarioKind) => addScenario(k)} />
             </div>
+            {shown.some((s) => !s.enabled) && (
+              <button className="link more-sc" onClick={() => setShowOff(!showOff)}>
+                {showOff ? 'Hide switched-off strategies' : `Show ${shown.filter((s) => !s.enabled).length} switched-off strateg${shown.filter((s) => !s.enabled).length > 1 ? 'ies' : 'y'}`}
+              </button>
+            )}
           </motion.section>
 
           <div className="side-stack">
             <motion.section className="panel position" {...rise(0.55)}>
               <div className="panel-head">
-                <div className="eyebrow">
-                  <i>06</i> Position
-                </div>
+                <div className="eyebrow">Your position</div>
                 <div className="seg small">
                   {(['usd', 'tokens'] as const).map((m) => (
                     <button key={m} className={capMode === m ? 'on' : ''} onClick={() => setCapMode(m)}>
@@ -698,13 +701,8 @@ export default function App() {
                   </span>
                 </dd>
               </dl>
-            </motion.section>
-
-            <motion.section className="panel log" {...rise(0.6)}>
-              <div className="panel-head">
-                <div className="eyebrow">
-                  <i>07</i> Trade log
-                </div>
+              <div className="panel-head sub">
+                <div className="eyebrow">Trades</div>
                 {selected && (
                   <span className="log-who" style={{ ['--c' as string]: selected.color }}>
                     <i className="swatch" />
@@ -739,7 +737,7 @@ export default function App() {
                     </motion.li>
                   ))}
                 </AnimatePresence>
-                {selectedResult && !selectedResult.trades.length && <li className="empty">No fills yet. Add decisions on the timeline.</li>}
+                {selectedResult && !selectedResult.trades.length && <li className="empty">No trades yet. Drag the chart and press Sell.</li>}
               </ul>
             </motion.section>
           </div>

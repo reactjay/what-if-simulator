@@ -25,7 +25,7 @@ function Stepper({ value, min, max, step, onChange }: { value: number; min: numb
   );
 }
 
-export function ScenarioCard({ s, index, result, selected, onSelect, onChange, onRemove }: Props) {
+export function ScenarioCard({ s, result, selected, onSelect, onChange, onRemove }: Props) {
   const spec = KINDS[s.kind];
   return (
     <motion.article
@@ -39,7 +39,6 @@ export function ScenarioCard({ s, index, result, selected, onSelect, onChange, o
       style={{ ['--c' as string]: s.color }}
     >
       <header>
-        <span className="sc-idx">{String(index + 1).padStart(2, '0')}</span>
         <i className="swatch" />
         <button
           className={`switch ${s.enabled ? 'on' : ''}`}
@@ -60,8 +59,12 @@ export function ScenarioCard({ s, index, result, selected, onSelect, onChange, o
         )}
       </header>
       <p className="sc-q">{spec.question}</p>
-      <input className="sc-name" value={s.name} onClick={(e) => e.stopPropagation()} onChange={(e) => onChange({ name: e.target.value })} aria-label="Scenario name" />
-      {spec.params.length > 0 && (
+      {selected ? (
+        <input className="sc-name" value={s.name} onClick={(e) => e.stopPropagation()} onChange={(e) => onChange({ name: e.target.value })} aria-label="Scenario name" />
+      ) : (
+        <span className="sc-name">{s.name}</span>
+      )}
+      {selected && spec.params.length > 0 && (
         <div className="sc-params" onClick={(e) => e.stopPropagation()}>
           {spec.params.map((p) =>
             p.kind === 'bool' ? (

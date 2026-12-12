@@ -213,6 +213,17 @@ kbd {
 .verdict-num span { font: 12px/1.4 var(--f-mono); color: var(--muted-on-ink); letter-spacing: 0.04em; text-transform: uppercase; }
 .hindsight { margin: 0; font: 12px var(--f-mono); color: var(--dim); letter-spacing: 0.02em; }
 
+/* ── 3-step guide ──────────────────────────────────────────── */
+.steps { list-style: none; margin: 0; padding: 14px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; border-top: 1px solid var(--rule-on-ink); border-bottom: 1px solid var(--rule-on-ink); }
+.steps li { display: flex; align-items: center; gap: 12px; font: 14px/1.35 var(--f-text); color: var(--muted-on-ink); }
+.steps b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 500 12px var(--f-mono); color: var(--ivory); background: var(--signal); }
+.steps em { font-style: normal; color: var(--ivory); font-weight: 600; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--ivory); text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 3px; cursor: pointer; }
+.link:hover { color: var(--signal); }
+.decide-more { margin-left: auto; display: inline-flex; align-items: center; gap: 18px; font: 13px var(--f-text); }
+.more-sc { margin-top: 14px; font: 12px var(--f-mono); color: var(--muted-on-ink); }
+.panel-head.sub { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule-on-ink); }
+
 /* ── layout ────────────────────────────────────────────────── */
 .layout {
   display: grid;
@@ -501,6 +512,8 @@ footer p { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.6; max-
   .scrubber { grid-template-columns: auto 1fr; }
   .readout { grid-column: 1 / -1; flex-direction: row; gap: 12px; align-items: baseline; justify-content: flex-start; }
   .kbd-hint { display: none; }
+  .steps { grid-template-columns: 1fr; gap: 10px; }
+  .decide-more { margin-left: 0; width: 100%; }
   .foot-cols { grid-template-columns: 1fr; gap: 24px; }
   .pal-grid { grid-template-columns: repeat(2, 1fr); }
   .board-row { grid-template-columns: 24px minmax(0, 1fr) auto; }

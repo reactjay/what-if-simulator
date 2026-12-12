@@ -7,7 +7,7 @@
 **Links**
 - Live app: https://what-if-sim.vercel.app
 - GitHub (public): https://github.com/reactjay/what-if-simulator
-- Demo video (≤3 min): <LOOM_OR_YOUTUBE_URL>
+- Demo video (≤3 min): https://x.com/jayonnchain/status/2131762042344448070
 
 **Description (paste into the form)**
 

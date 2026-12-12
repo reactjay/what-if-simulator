@@ -5,7 +5,7 @@
 > Traders judge their strategy by what actually happened. **WHAT IF?** lets them replay the market and find out what would have happened if they had decided differently.
 
 **Track:** Long Tail — Trading & Financial Markets with CoinGecko Data
-**Live demo:** https://what-if-sim.vercel.app · **Demo video:** _add your Loom/YouTube link here_
+**Live demo:** https://what-if-sim.vercel.app · **Demo video:** https://x.com/jayonnchain/status/2131762042344448070
 
 Quick links for judges:
 - With a real Solana wallet already loaded: https://what-if-sim.vercel.app/?wallet=86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY

@@ -27,25 +27,34 @@ type Props = {
   tradesColor: string;
   onCursor: (idx: number) => void;
   log: boolean;
+  theme: Theme;
 };
 
 // Brand palette (mirrors CSS tokens): ink / ivory / signal.
-const IVORY = '#efe9dc';
 const SIGNAL = '#e2471a';
-const MUTED = '#9a9286';
-const crossLine = { color: 'rgba(239,233,220,0.35)', width: 1 as const, style: 3 as const, labelBackgroundColor: '#2a2621' };
+type Theme = 'dark' | 'light';
+const PAL = {
+  dark: { fg: '#efe9dc', fgRgb: '239,233,220', muted: '#9a9286', label: '#2a2621' },
+  light: { fg: '#14120f', fgRgb: '20,18,15', muted: '#5c5649', label: '#d9cfbb' },
+};
+const themeOptions = (t: Theme) => {
+  const P = PAL[t];
+  const crossLine = { color: `rgba(${P.fgRgb},0.35)`, width: 1 as const, style: 3 as const, labelBackgroundColor: P.label };
+  return {
+    layout: { textColor: P.muted },
+    grid: { vertLines: { visible: false }, horzLines: { color: `rgba(${P.fgRgb},${t === 'light' ? 0.08 : 0.045})` } },
+    crosshair: { mode: CrosshairMode.Normal, vertLine: crossLine, horzLine: crossLine },
+    };
+};
 const base = {
   layout: {
     background: { type: ColorType.Solid, color: 'transparent' },
-    textColor: MUTED,
     fontFamily: "'Fragment Mono', ui-monospace, monospace",
     fontSize: 10.5,
     attributionLogo: false,
   },
-  grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(239,233,220,0.045)' } },
   rightPriceScale: { borderVisible: false, minimumWidth: 86 },
   timeScale: { borderVisible: false, rightOffset: 4 },
-  crosshair: { mode: CrosshairMode.Normal, vertLine: crossLine, horzLine: crossLine },
   // let the page scroll normally over the charts; drag to pan, pinch / axis-drag to zoom
   handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
   handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: false } },
@@ -145,6 +154,8 @@ export function Timeline(p: Props) {
     const c = charts.current!;
     if (c.priceSeries) c.price.removeSeries(c.priceSeries);
     if (c.vol) c.price.removeSeries(c.vol);
+    const F = PAL[p.theme].fg;
+    const FR = PAL[p.theme].fgRgb;
     const prec = pricePrecision(p.candles.length ? p.candles[p.candles.length - 1].c : 1);
     const priceFormat = { type: 'price' as const, precision: prec, minMove: Math.pow(10, -prec) };
     // prices can't go below zero: clamp the autoscale floor so tiny-priced tokens never show negative ticks
@@ -154,12 +165,12 @@ export function Timeline(p: Props) {
       return r;
     };
     c.priceSeries = p.intrabar
-      ? c.price.addCandlestickSeries({ upColor: IVORY, downColor: SIGNAL, borderVisible: false, wickUpColor: 'rgba(239,233,220,0.6)', wickDownColor: 'rgba(226,71,26,0.7)', priceFormat, autoscaleInfoProvider })
-      : c.price.addAreaSeries({ lineColor: IVORY, topColor: 'rgba(239,233,220,0.16)', bottomColor: 'rgba(239,233,220,0)', lineWidth: 2, priceFormat, crosshairMarkerBackgroundColor: SIGNAL, crosshairMarkerBorderColor: IVORY, autoscaleInfoProvider });
+      ? c.price.addCandlestickSeries({ upColor: F, downColor: SIGNAL, borderVisible: false, wickUpColor: `rgba(${FR},0.6)`, wickDownColor: 'rgba(226,71,26,0.7)', priceFormat, autoscaleInfoProvider })
+      : c.price.addAreaSeries({ lineColor: F, topColor: `rgba(${FR},0.16)`, bottomColor: `rgba(${FR},0)`, lineWidth: 2, priceFormat, crosshairMarkerBackgroundColor: SIGNAL, crosshairMarkerBorderColor: F, autoscaleInfoProvider });
     c.vol = c.price.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
     c.price.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     c.priceSeries.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
-  }, [p.intrabar, p.candles]);
+  }, [p.intrabar, p.candles, p.theme]);
 
   // data + markers
   useEffect(() => {
@@ -174,10 +185,10 @@ export function Timeline(p: Props) {
         !visible(i) ? { time: time(i) } : p.intrabar ? { time: time(i), open: k.o, high: k.h, low: k.l, close: k.c } : { time: time(i), value: k.c },
       ),
     );
-    c.vol.setData(p.candles.map((k, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: k.v, color: k.c >= k.o ? 'rgba(239,233,220,0.16)' : 'rgba(226,71,26,0.32)' })));
+    c.vol.setData(p.candles.map((k, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: k.v, color: k.c >= k.o ? `rgba(${PAL[p.theme].fgRgb},0.16)` : 'rgba(226,71,26,0.32)' })));
 
     const markers: SeriesMarker<Time>[] = [];
-    if (p.candles[p.entryIdx] && visible(p.entryIdx)) markers.push({ time: time(p.entryIdx), position: 'belowBar', color: IVORY, shape: 'arrowUp', text: 'ENTRY' });
+    if (p.candles[p.entryIdx] && visible(p.entryIdx)) markers.push({ time: time(p.entryIdx), position: 'belowBar', color: PAL[p.theme].fg, shape: 'arrowUp', text: 'ENTRY' });
     for (const d of p.decisions) {
       if (!p.candles[d.idx] || !visible(d.idx)) continue;
       markers.push({ time: time(d.idx), position: d.action === 'buy' ? 'belowBar' : 'aboveBar', color: SIGNAL, shape: 'circle', text: `${d.action === 'buy' ? 'BUY' : 'SELL'} ${d.pct}%` });
@@ -205,7 +216,13 @@ export function Timeline(p: Props) {
       s.setData(l.equity.map((v, i) => (!visible(i) ? { time: time(i) } : { time: time(i), value: v })));
     }
     requestAnimationFrame(placeCursor);
-  }, [p.candles, p.intrabar, p.lines, p.cursorIdx, p.replay, p.entryIdx, p.decisions, p.trades, p.tradesColor]);
+  }, [p.candles, p.intrabar, p.lines, p.cursorIdx, p.replay, p.entryIdx, p.decisions, p.trades, p.tradesColor, p.theme]);
+
+  useEffect(() => {
+    const c = charts.current!;
+    c.price.applyOptions(themeOptions(p.theme));
+    c.eq.applyOptions(themeOptions(p.theme));
+  }, [p.theme]);
 
   useEffect(() => {
     const c = charts.current!;

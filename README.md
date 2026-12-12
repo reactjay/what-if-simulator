@@ -1,9 +1,15 @@
-# WHAT IF? — the alternative-history simulator for crypto traders
+<p align="left"><img src="public/favicon.svg" width="56" alt="WHAT IF? logo: a timeline forking into alternate paths" /></p>
+
+# WHAT *if?* — the alternative-history simulator for crypto traders
 
 > Traders judge their strategy by what actually happened. **WHAT IF?** lets them replay the market and find out what would have happened if they had decided differently.
 
 **Track:** Long Tail — Trading & Financial Markets with CoinGecko Data
-**Live demo:** https://hackathon-virid-five.vercel.app (try it with a wallet: https://hackathon-virid-five.vercel.app/?wallet=86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY) · **Demo video:** _add your Loom/YouTube link here_
+**Live demo:** https://hackathon-virid-five.vercel.app · **Demo video:** _add your Loom/YouTube link here_
+
+Quick links for judges:
+- With a real Solana wallet already loaded: https://hackathon-virid-five.vercel.app/?wallet=86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY
+- Light mode: https://hackathon-virid-five.vercel.app/?theme=light
 
 ![Decision Timeline](docs/screenshots/02-pool-decisions.png)
 
@@ -22,14 +28,31 @@ Pick any coin, any Solana DEX pool (including long-tail memecoins), or **import 
 | What if I had averaged in? | **DCA** |
 | What if I had made *these exact* trades? | **My timeline**: your own Sell and Buy-back decisions placed on the chart |
 
+### The verdict
+
+The top of the page answers the question in plain English and updates live: *"What if you'd **used a 20% trailing stop**? **+$553** more than holding, which lost 13.3%."* It also shows the perfect-hindsight exit as a reference point. When no alternative beats holding, it says so.
+
 ### The main feature: the Decision Timeline
 
-- **Scrub through history.** Drag the slider or click either chart. A synced cursor runs through the price/volume chart and through the *portfolio value by scenario* chart.
+- **Scrub through history.** Drag the scrubber (a mini price line with the entry flag and your decision ticks), click either chart, or use ← → keys. A synced cursor runs through the price/volume chart and through the *portfolio value by alternate history* chart.
 - **Make decisions at the cursor.** Use *Set entry here*, *Sell X%* or *Buy back X%*. Each decision appears as a marker on the chart and the *My timeline* scenario updates right away.
-- **Hide the future.** Everything after the cursor is blanked out. Press ▶ to replay history candle by candle and decide *blind*, the way you actually had to. The results table shows the outcome **as of the cursor**.
-- **Compare side by side.** For every scenario you get final value, return, $ difference vs holding, max drawdown and number of trades. The best scenario is starred. A *perfect hindsight* line shows the best possible exit.
+- **Hide the future.** Everything after the cursor is blanked out (hatched on the scrubber). Press ▶ or <kbd>space</kbd> to replay history candle by candle and decide *blind*, the way you actually had to. The verdict and leaderboard show the outcome **as of the cursor**.
+- **Leaderboard.** Every alternate history is ranked live, with an animated reorder as the replay runs. Each row shows value, $ gap to holding (with a diverging bar), return, max drawdown, number of fills and a sparkline of its equity curve.
 - **Trade log.** Select a scenario to see each fill (date, side, size, price, reason). Its exits are marked on the price chart.
 - **Share sim.** The whole setup (asset, entry, decisions, scenarios, replay point) is stored in the URL, so you can send someone the exact counterfactual.
+
+### Finding something to simulate
+
+Press <kbd>⌘K</kbd> (or click the asset name) to open the palette. You can search coins and Solana pools, paste any token or pool address, pick from trending Solana pools, or switch to **Your wallet** to choose one of your own holdings.
+
+## Design
+
+The interface uses an editorial "ink / ivory / signal" system: Instrument Serif for the questions, Bricolage Grotesque (condensed, heavy) for asset names and numbers, and Fragment Mono for data and numbered section labels. Details:
+
+- **Logo:** the mark is a single timeline that forks at a decision node. The solid line is what happened, the dashed lines are paths not taken, and the orange branch is the better alternate history. The same fork is drawn behind the hero and animates on load.
+- **Light and dark modes:** the toggle sits in the top bar and your choice is remembered. Light mode uses a warm paper palette, and scenario colors switch to higher-contrast versions so every line stays readable.
+- **Motion:** built with [Motion](https://motion.dev). Numbers count up, leaderboard rows reorder smoothly, decisions pop onto the chart, and the palette and verdict ease in. Motion is turned down automatically for people who set "reduce motion" in their OS.
+- **Responsive:** the layout adapts from wide desktop down to phone width.
 
 ## How the CoinGecko API is used
 
@@ -42,16 +65,16 @@ All market data comes from the CoinGecko API, through a small server-side proxy 
 | `GET /onchain/networks/solana/pools/{pool}` | Pool liquidity and 24h volume. Used to show pool health and to **estimate LP fee APR** (24h volume × fee tier ÷ liquidity × 365). |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}?include=top_pools` | Turns wallet mints into price, `coingecko_coin_id`, top pool and liquidity. Also resolves a pasted token address. |
 | `GET /onchain/search/pools?network=solana` and `GET /search` | Asset search across Solana pools and coins |
-| `GET /onchain/networks/solana/trending_pools` | "Trending on Solana" shortcuts |
+| `GET /onchain/networks/solana/trending_pools?include=base_token` | "Trending on Solana" in the palette, with token images |
 
-The data drives the product. Every number in the results table comes from replaying CoinGecko candles. Volume drives the volume-fade exit, liquidity and volume drive the LP APR, and the token data decides which wallet holdings are worth simulating. Data is attributed in the footer ("Data provided by CoinGecko"), following CoinGecko's attribution guide.
+The data drives the product. Every number in the results table comes from replaying CoinGecko candles. Volume drives the volume-fade exit, liquidity and volume drive the LP APR, and the token data decides which wallet holdings are worth simulating. Data is attributed in the footer ("Data provided by CoinGecko", with the CoinGecko logo) and in the palette, following CoinGecko's attribution guide.
 
 ## How Solana is used
 
-- **Wallet connection** (Phantom, Solflare, Backpack via the injected provider). You can also **paste any address** or click **Try a demo wallet**. Nothing is signed; only the public key is read.
+- **Wallet connection** (Phantom, Solflare, Backpack via the injected provider) from the **Connect wallet** button. You can also **paste any address**, click **Try a demo wallet**, or open the app with `?wallet=<address>`. Nothing is signed; only the public key is read.
 - **Onchain holdings import** (`api/holdings.ts`): the server reads native SOL (`getBalance`) and every SPL Token and Token-2022 account (`getTokenAccountsByOwner`, jsonParsed) straight from Solana mainnet RPC.
 - Each mint is enriched with CoinGecko onchain data. Holdings are ranked by **exitable value**, min(position value, pool liquidity), so that spam airdrops with fake prices do not dominate. Tokens in pools with less than $5k liquidity are hidden.
-- Click a holding to run a **personalized simulation**. Position size switches to your actual token amount, and every scenario answers "what if I had managed *my* bag differently?". Tokens without a CoinGecko coin listing fall back to their top Solana pool's OHLCV, so long-tail memecoins work too.
+- Click a holding to run a **personalized simulation**. Position size switches to your actual token amount (a "Your wallet" badge shows it), and every scenario answers "what if I had managed *my* bag differently?". Tokens without a CoinGecko coin listing fall back to their top Solana pool's OHLCV, so long-tail memecoins work too.
 - Every DEX pool you can simulate is a Solana pool (Raydium, Orca, Meteora, pump.fun AMM and others), using CoinGecko's `solana` network data.
 
 ## Are the numbers right? (methodology and risk handling)
@@ -103,12 +126,18 @@ vercel --prod
 
 ```
 src/
-  lib/engine.ts        simulation engine (pure TypeScript, unit-tested)
-  lib/api.ts           browser client → /api/cg proxy; candle normalization
-  lib/scenarios.ts     scenario catalog and defaults
-  components/Timeline  synced price/volume and equity charts with cursor, markers, blind replay
-  components/WalletPanel  wallet connect / address import → holdings
-  App.tsx              Decision Timeline, results, scenarios, shareable URL state
+  lib/engine.ts               simulation engine (pure TypeScript, unit-tested)
+  lib/api.ts                  browser client → /api/cg proxy; candle normalization
+  lib/scenarios.ts            scenario catalog, defaults and theme-aware colors
+  lib/useWallet.ts            wallet connect / address import → holdings
+  components/Logo.tsx         animated branching-timeline mark + wordmark
+  components/BranchBackdrop   hero backdrop (the fork, drawn on load)
+  components/Timeline.tsx     synced price/volume and equity charts, cursor, markers, blind replay
+  components/Scrubber.tsx     range navigator: mini price line, entry flag, decision ticks, playhead
+  components/Leaderboard.tsx  ranked alternate histories with animated reorder and sparklines
+  components/AssetSwitcher    ⌘K palette: search, trending Solana pools, your wallet
+  components/ScenarioCard     scenario builder cards
+  App.tsx                     layout, verdict, decisions, theme, shareable URL state
 api/
   cg.ts                CoinGecko proxy (allowlist, cache, retry on 429; key stays server-side)
   holdings.ts          Solana RPC holdings + CoinGecko enrichment
@@ -116,7 +145,7 @@ api/
 tests/engine.test.ts   engine correctness tests
 ```
 
-Stack: React 19, Vite, TradingView Lightweight Charts, Vercel serverless functions. No database and no client-side secrets.
+Stack: React 19, Vite, Motion, TradingView Lightweight Charts, Fontsource (Instrument Serif, Bricolage Grotesque, Fragment Mono), Vercel serverless functions. No database and no client-side secrets.
 
 ## Screenshots
 
@@ -124,6 +153,7 @@ Stack: React 19, Vite, TradingView Lightweight Charts, Vercel serverless functio
 | --- | --- |
 | ![Coin timeline](docs/screenshots/01-timeline.png) | ![Pool with decisions](docs/screenshots/02-pool-decisions.png) |
 | ![Blind replay](docs/screenshots/03-replay-blind.png) | ![Wallet import](docs/screenshots/04-wallet.png) |
+| ![Light mode](docs/screenshots/05-light-mode.png) | |
 
 ## Built during the hackathon
 

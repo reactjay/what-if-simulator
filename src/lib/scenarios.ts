@@ -96,3 +96,10 @@ export function defaultScenarios(): Scenario[] {
     makeScenario('dca', 9, { name: 'DCA 4×', enabled: false }),
   ];
 }
+
+/** Darker, higher-contrast twins of the scenario colors for the light (paper) theme. */
+const LIGHT: Record<string, string> = {
+  '#efe9dc': '#14120f', '#e2471a': '#e2471a', '#f2b84b': '#b7791f', '#8fb8ff': '#2f5fd0', '#a6e27e': '#3f8f2a',
+  '#c79bff': '#7a3fd1', '#5fd4c4': '#14857a', '#ff8fb1': '#c43a6b', '#d9cfbb': '#8a7a5a', '#7fd1ff': '#1d7fb3',
+};
+export const themeColor = (c: string, theme: 'dark' | 'light') => (theme === 'light' ? LIGHT[c.toLowerCase()] ?? c : c);

@@ -10,7 +10,7 @@ import { AssetSwitcher } from './components/AssetSwitcher';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { simulate, perfectExit, periodsPerYear, type Candle, type Scenario, type ScenarioKind, type SimResult, type Timeframe } from './lib/engine';
 import { getStatus, loadCandles, poolInfo, POPULAR, type Asset, type Holding, type PoolInfo } from './lib/api';
-import { defaultScenarios, makeScenario } from './lib/scenarios';
+import { defaultScenarios, makeScenario, themeColor } from './lib/scenarios';
 import { fmtDate, fmtPct, fmtPrice, fmtQty, fmtSigned, fmtUsd } from './lib/format';
 import { useWallet } from './lib/useWallet';
 
@@ -77,6 +77,12 @@ export default function App() {
   const wallet = useWallet();
   const [palette, setPalette] = useState<{ open: boolean; tab: 'markets' | 'wallet' }>({ open: false, tab: 'markets' });
   const [toast, setToast] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('whatif-theme') as 'dark' | 'light') || 'dark');
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('whatif-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#e6dece' : '#0d0c0a');
+  }, [theme]);
   const closePalette = useCallback(() => setPalette((p) => ({ ...p, open: false })), []);
   const pendingEntryT = useRef<number | undefined>(saved?.e);
   const pendingReplayT = useRef<number | undefined>(saved?.rp);
@@ -183,9 +189,11 @@ export default function App() {
   }, [candles, entryIdx, capitalUsd, feePct, tf, intrabar, scenarios, n]);
 
   const hold = results.get('hold') ?? [...results.values()][0];
+  // display copy with theme-adjusted colors (state keeps the canonical palette)
+  const shown = useMemo(() => scenarios.map((s) => ({ ...s, color: themeColor(s.color, theme) })), [scenarios, theme]);
 
   const rows = useMemo(() => {
-    return scenarios
+    return shown
       .filter((s) => s.enabled && results.has(s.id))
       .map((s) => {
         const r = results.get(s.id)!;
@@ -207,14 +215,14 @@ export default function App() {
         };
       })
       .sort((a, b) => b.value - a.value);
-  }, [scenarios, results, viewIdx, capitalUsd, hold]);
+  }, [shown, results, viewIdx, capitalUsd, hold]);
 
   const lines: EquityLine[] = useMemo(
-    () => scenarios.filter((s) => s.enabled && results.has(s.id)).map((s) => ({ id: s.id, name: s.name, color: s.color, equity: results.get(s.id)!.equity, emphasize: s.id === selectedId })),
-    [scenarios, results, selectedId],
+    () => shown.filter((s) => s.enabled && results.has(s.id)).map((s) => ({ id: s.id, name: s.name, color: s.color, equity: results.get(s.id)!.equity, emphasize: s.id === selectedId })),
+    [shown, results, selectedId],
   );
 
-  const selected = scenarios.find((s) => s.id === selectedId);
+  const selected = shown.find((s) => s.id === selectedId);
   const selectedResult = results.get(selectedId);
   const best = rows.find((r) => r.s.id !== 'hold');
   const oracle = n > 1 && entryIdx < n ? perfectExit(candles.slice(0, viewIdx + 1), Math.min(entryIdx, viewIdx)) : null;
@@ -324,6 +332,22 @@ export default function App() {
             <button className="btn ghost" onClick={share}>
               Share sim
             </button>
+            <motion.button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} whileTap={{ scale: 0.9 }} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title="Toggle light / dark">
+              <AnimatePresence mode="wait" initial={false}>
+                {theme === 'dark' ? (
+                  <motion.svg key="moon" width="16" height="16" viewBox="0 0 16 16" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.25 }}>
+                    <path d="M13.5 9.5 A5.5 5.5 0 1 1 6.5 2.5 A4.5 4.5 0 0 0 13.5 9.5 Z" fill="currentColor" />
+                  </motion.svg>
+                ) : (
+                  <motion.svg key="sun" width="16" height="16" viewBox="0 0 16 16" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.25 }}>
+                    <circle cx="8" cy="8" r="3" fill="currentColor" />
+                    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+                      <line key={a} x1="8" y1="1.2" x2="8" y2="2.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" transform={`rotate(${a} 8 8)`} />
+                    ))}
+                  </motion.svg>
+                )}
+              </AnimatePresence>
+            </motion.button>
             <motion.button className={`btn ${wallet.address ? 'wallet-on' : 'primary'}`} whileTap={{ scale: 0.97 }} onClick={() => setPalette({ open: true, tab: 'wallet' })}>
               {wallet.address ? (
                 <>
@@ -477,6 +501,7 @@ export default function App() {
                   trades={selectedResult?.trades ?? []}
                   tradesColor={selected?.color ?? '#efe9dc'}
                   log={logScale}
+                  theme={theme}
                   onCursor={(i) => {
                     setPlaying(false);
                     setCursorIdx(i);
@@ -617,7 +642,7 @@ export default function App() {
             </div>
             <div className="sc-grid">
               <AnimatePresence>
-                {scenarios.map((s, i) => (
+                {shown.map((s, i) => (
                   <ScenarioCard
                     key={s.id}
                     s={s}

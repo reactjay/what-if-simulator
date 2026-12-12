@@ -17,6 +17,7 @@ Traders judge their strategy by what actually happened. They rarely check what w
 - Alternate histories: hold vs partial sell, earlier/later entry, fixed or trailing stop-loss, take-profit, volume-fade exit, LP instead of hold (impermanent loss + fee APR estimated from live pool data), and DCA. Each scenario gets value, return, $ vs hold, max drawdown and a trade log.
 - Long tail: works on any Solana DEX pool through CoinGecko onchain OHLCV (1D/4H/1H), including memecoins that have no CEX listing.
 - Solana: connect Phantom, Solflare or Backpack, or paste any address. Holdings are read from mainnet (SOL, SPL and Token-2022), priced with CoinGecko onchain token data, and filtered by pool liquidity so spam airdrops don't count. One click runs a simulation on your real position.
+- Design: an editorial interface with its own branching-timeline logo, a plain-English verdict ("What if you'd used a trailing stop? +$553 vs holding"), an animated leaderboard, a ⌘K palette, and light and dark modes.
 - The numbers: no look-ahead, fees and slippage on every fill, intrabar stop fills on pool OHLC, and an engine covered by unit tests. Every setup can be shared as a link.
 
 **CoinGecko endpoints used:** onchain pool OHLCV, onchain pool details, onchain tokens/multi (with top_pools), onchain search/pools, onchain trending_pools, coins/{id}/market_chart, search.

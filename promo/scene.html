@@ -1,0 +1,405 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>WHAT if? — promo</title>
+<style>
+  @font-face { font-family: 'Instrument Serif'; src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2); }
+  @font-face { font-family: 'Instrument Serif'; font-style: italic; src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2); }
+  @font-face { font-family: 'Bricolage'; font-weight: 200 800; font-stretch: 75% 100%; src: url(../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2); }
+  @font-face { font-family: 'Fragment Mono'; src: url(../node_modules/@fontsource/fragment-mono/files/fragment-mono-latin-400-normal.woff2); }
+
+  :root { --ink: #14120f; --ink0: #0d0c0a; --ivory: #efe9dc; --signal: #e2471a; --muted: #9a9286; --up: #a6e27e; --down: #f0604d; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink0); color: var(--ivory); }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: radial-gradient(1400px 700px at 18% -12%, rgba(226,71,26,.13), transparent 60%), var(--ink0); }
+  .scene { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; }
+  .mono { font-family: 'Fragment Mono', monospace; letter-spacing: .14em; text-transform: uppercase; font-size: 22px; color: var(--muted); }
+  .mono b { color: var(--signal); font-weight: 400; margin-right: 14px; }
+  .serif { font-family: 'Instrument Serif', serif; font-weight: 400; letter-spacing: -0.01em; }
+  .serif em { font-style: italic; color: var(--signal); }
+  .grot { font-family: 'Bricolage', sans-serif; font-weight: 800; font-stretch: 75%; letter-spacing: -0.02em; line-height: .86; text-transform: uppercase; }
+  #grain { position: absolute; inset: -50%; pointer-events: none; opacity: .09; mix-blend-mode: overlay; z-index: 50;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .rule { position: absolute; height: 1px; background: rgba(239,233,220,.12); }
+
+  /* A — intro */
+  #A .mark { position: absolute; left: 50%; top: 380px; width: 230px; height: 230px; margin-left: -115px; }
+  #A .word { position: absolute; left: 0; right: 0; top: 650px; text-align: center; white-space: nowrap; }
+  #A .word .w { font-size: 168px; display: inline-block; }
+  #A .word .i { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--signal); font-size: 196px; display: inline-block; margin-left: 18px; letter-spacing: -0.02em; }
+  #A .tag { position: absolute; left: 0; right: 0; top: 860px; text-align: center; }
+
+  /* B — the hook */
+  #B .l { position: absolute; left: 150px; font-size: 150px; line-height: 1; white-space: nowrap; }
+  #B .big { position: absolute; left: 150px; top: 300px; }
+  #B .big .grot { font-size: 300px; display: block; }
+  #B .big .serif { font-size: 210px; font-style: italic; color: var(--signal); display: block; margin-top: 10px; }
+
+  /* C — replay footage */
+  #C .copy { position: absolute; left: 110px; top: 150px; width: 470px; }
+  #C .copy h2 { font-size: 96px; line-height: .98; margin-top: 34px; }
+  #C .copy p { font-family: 'Fragment Mono', monospace; font-size: 21px; line-height: 1.6; color: var(--muted); margin-top: 40px; }
+  .card { position: absolute; border-radius: 22px; overflow: hidden; border: 1px solid rgba(239,233,220,.14);
+    box-shadow: 0 60px 140px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.4); background: var(--ink); }
+  #C .card { left: 620px; top: 110px; width: 1220px; height: 860px; transform-origin: 40% 30%; }
+  #C canvas { display: block; }
+  .chip { position: absolute; font-family: 'Fragment Mono', monospace; font-size: 20px; letter-spacing: .1em; text-transform: uppercase;
+    padding: 14px 22px; border-radius: 999px; background: var(--ivory); color: var(--ink); white-space: nowrap; }
+  .chip.s { background: var(--signal); color: var(--ivory); }
+
+  /* D — the branches */
+  #D .q1 { position: absolute; left: 130px; top: 120px; font-size: 118px; }
+  #D .q2wrap { position: absolute; left: 130px; top: 232px; height: 140px; width: 1700px; overflow: hidden; }
+  #D .q2 { position: absolute; left: 0; top: 0; font-size: 118px; font-style: italic; color: var(--signal); white-space: nowrap; }
+  #D svg { position: absolute; left: 0; top: 0; }
+  #D .lab { position: absolute; font-family: 'Fragment Mono', monospace; white-space: nowrap; }
+  #D .lab .n { font-size: 22px; color: var(--muted); letter-spacing: .06em; }
+  #D .lab .v { font-family: 'Bricolage', sans-serif; font-weight: 700; font-stretch: 80%; font-size: 44px; letter-spacing: -0.01em; display: block; margin-top: 2px; }
+
+  /* E — themes */
+  #E .card { left: 160px; top: 170px; width: 1600px; height: 820px; }
+  #E img { position: absolute; left: 0; top: 0; width: 1600px; height: auto; }
+  #E .head { position: absolute; left: 160px; top: 78px; }
+
+  /* F — wallet */
+  #F .copy { position: absolute; left: 1080px; top: 260px; width: 700px; }
+  #F .copy h2 { font-size: 110px; line-height: .98; margin-top: 34px; }
+  #F .copy p { font-family: 'Fragment Mono', monospace; font-size: 22px; line-height: 1.6; color: var(--muted); margin-top: 40px; }
+  #F .card { left: 140px; top: 120px; width: 820px; height: 840px; }
+  #F img { position: absolute; left: -340px; top: -80px; width: 1500px; }
+
+  /* G — end card */
+  #G .mark { position: absolute; left: 50%; top: 210px; width: 150px; height: 150px; margin-left: -75px; }
+  #G .word { position: absolute; left: 0; right: 0; top: 400px; text-align: center; white-space: nowrap; }
+  #G .word .w { font-size: 210px; display: inline-block; }
+  #G .word .i { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--signal); font-size: 244px; margin-left: 22px; display: inline-block; }
+  #G .url { position: absolute; left: 0; right: 0; top: 700px; text-align: center; font-family: 'Fragment Mono', monospace; font-size: 46px; color: var(--ivory); letter-spacing: .02em; }
+  #G .uline { position: absolute; left: 50%; top: 772px; height: 3px; background: var(--signal); }
+  #G .by { position: absolute; left: 0; right: 0; top: 860px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grain"></div>
+
+  <!-- A: logo intro -->
+  <div class="scene" id="A">
+    <svg class="mark" viewBox="0 0 32 32" fill="none">
+      <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#1d1a16" stroke="rgba(239,233,220,.14)" stroke-width=".25"/>
+      <path class="p trunk" d="M4 16.5 H12.5" stroke="#efe9dc" stroke-width="2" stroke-linecap="round"/>
+      <path class="p b1" d="M12.5 16.5 H27.5" stroke="#efe9dc" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="p b2" d="M12.5 16.5 C17 16.5 18.5 23.5 27.5 24" stroke="#efe9dc" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="p b3" d="M12.5 16.5 C17 16.5 18.5 8.5 26 8" stroke="#e2471a" stroke-width="2" stroke-linecap="round"/>
+      <circle class="node" cx="12.5" cy="16.5" r="2.6" fill="#e2471a"/>
+      <circle class="end" cx="26.5" cy="8" r="1.9" fill="#e2471a"/>
+    </svg>
+    <div class="word"><span class="w grot">WHAT</span><span class="i">if?</span></div>
+    <div class="tag mono">The alternate-history simulator for crypto traders</div>
+  </div>
+
+  <!-- B: hook -->
+  <div class="scene" id="B">
+    <div class="l serif" id="b1" style="top:300px">You held.</div>
+    <div class="l serif" id="b2" style="top:470px">It fell <span style="color:var(--down);font-style:italic">26%.</span></div>
+    <div class="big" id="b3"><span class="grot">What if</span><span class="serif">you hadn't?</span></div>
+    <svg id="bLine" width="1920" height="1080" style="position:absolute;left:0;top:0" fill="none"></svg>
+  </div>
+
+  <!-- C: replay -->
+  <div class="scene" id="C">
+    <div class="copy">
+      <div class="mono"><b>01</b>Replay the market</div>
+      <h2 class="serif">Decide <em>blind.</em><br/>No hindsight.</h2>
+      <p>Hide the future, press play and make your calls candle by candle on real CoinGecko data.</p>
+    </div>
+    <div class="card"><canvas id="replay" width="1220" height="860"></canvas></div>
+    <div class="chip s" id="cChip1">Sell 60%</div>
+    <div class="chip" id="cChip2">Buy back 100%</div>
+  </div>
+
+  <!-- D: questions + branches -->
+  <div class="scene" id="D">
+    <svg id="dSvg" width="1920" height="1080" fill="none"></svg>
+    <div class="q1 serif">What if you'd</div>
+    <div class="q2wrap"><div class="q2 serif" id="q2"></div></div>
+  </div>
+
+  <!-- E: themes -->
+  <div class="scene" id="E">
+    <div class="head mono"><b>02</b>Every strategy, side by side · dark or paper</div>
+    <div class="card">
+      <img id="eDark" src="footage/dark.jpg" />
+      <img id="eLight" src="footage/light.jpg" />
+    </div>
+  </div>
+
+  <!-- F: wallet -->
+  <div class="scene" id="F">
+    <div class="card"><img src="footage/wallet.jpg" /></div>
+    <div class="copy">
+      <div class="mono"><b>03</b>Connect a Solana wallet</div>
+      <h2 class="serif">Your bags.<br/><em>Your what ifs.</em></h2>
+      <p>Holdings are read straight from mainnet and simulated at your real position size.</p>
+    </div>
+  </div>
+
+  <!-- G: end -->
+  <div class="scene" id="G">
+    <svg class="mark" viewBox="0 0 32 32" fill="none">
+      <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#1d1a16" stroke="rgba(239,233,220,.14)" stroke-width=".25"/>
+      <path d="M4 16.5 H12.5" stroke="#efe9dc" stroke-width="2" stroke-linecap="round"/>
+      <path d="M12.5 16.5 H27.5" stroke="#efe9dc" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.6"/>
+      <path d="M12.5 16.5 C17 16.5 18.5 23.5 27.5 24" stroke="#efe9dc" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.6"/>
+      <path d="M12.5 16.5 C17 16.5 18.5 8.5 26 8" stroke="#e2471a" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12.5" cy="16.5" r="2.6" fill="#e2471a"/><circle cx="26.5" cy="8" r="1.9" fill="#e2471a"/>
+    </svg>
+    <div class="word"><span class="w grot">WHAT</span><span class="i">if?</span></div>
+    <div class="url" id="url"></div>
+    <div class="uline" id="uline"></div>
+    <div class="by mono">Powered by <span style="color:var(--ivory)">CoinGecko API</span> × <span style="color:var(--ivory)">Solana</span></div>
+  </div>
+</div>
+
+<script>
+// ---------- timing helpers (everything is a pure function of t, so frames are deterministic) ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const p = (t, a, b) => clamp((t - a) / (b - a));                     // progress of t through [a, b]
+const outExpo = (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
+const outCubic = (k) => 1 - Math.pow(1 - k, 3);
+const inOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const outBack = (k) => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const $ = (s) => document.querySelector(s);
+const css = (el, o) => Object.assign(el.style, o);
+// rise-in: fade + slide up + unblur
+const rise = (el, k, dist = 40) => css(el, { opacity: k, transform: `translateY(${(1 - k) * dist}px)`, filter: `blur(${(1 - k) * 8}px)` });
+
+const SC = { A: [0, 3.4], B: [3.4, 7.4], C: [7.4, 13.4], D: [13.4, 17.6], E: [17.6, 20.4], F: [20.4, 23.0], G: [23.0, 28.0] };
+const FADE = 0.3;
+function sceneEnvelope(id, t) {
+  const [a, b] = SC[id];
+  const first = id === 'A', last = id === 'G';
+  if (t < a - 0.001 || t > b + 0.001) return 0;
+  // dip through black: the outgoing scene finishes fading before the next one starts, so text never stacks
+  const inK = first ? 1 : outCubic(p(t, a, a + FADE));
+  const outK = last ? 1 : 1 - inOut(p(t, b - FADE, b));
+  return Math.min(inK, outK);
+}
+
+// ---------- footage ----------
+const REPLAY_N = 150;
+const replayImgs = [];
+const ready = [];
+for (let i = 0; i < REPLAY_N; i++) {
+  const im = new Image();
+  im.src = `footage/replay/${String(i).padStart(4, '0')}.jpg`;
+  ready.push(im.decode().catch(() => {}));
+  replayImgs.push(im);
+}
+document.querySelectorAll('img').forEach((im) => ready.push(im.decode().catch(() => {})));
+ready.push(document.fonts.ready);
+window.__ready = Promise.all(ready);
+
+// ---------- static geometry ----------
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+
+// B: a trunk line across the bottom that forks
+const bSvg = $('#bLine');
+const bTrunk = mk('path', { d: 'M150 900 H 1100', stroke: '#efe9dc', 'stroke-width': 3, 'stroke-linecap': 'round' }, bSvg);
+const bUp = mk('path', { d: 'M1100 900 C 1350 900 1420 760 1780 740', stroke: '#e2471a', 'stroke-width': 3, 'stroke-linecap': 'round' }, bSvg);
+const bDown = mk('path', { d: 'M1100 900 C 1350 900 1420 1000 1780 1010', stroke: 'rgba(239,233,220,.4)', 'stroke-width': 3, 'stroke-dasharray': '6 10', 'stroke-linecap': 'round' }, bSvg);
+const bNode = mk('circle', { cx: 1100, cy: 900, r: 11, fill: '#e2471a' }, bSvg);
+
+// D: a decision point branching into alternate histories (values from the $WIF/SOL demo sim)
+const dSvg = $('#dSvg');
+const FORK = { x: 640, y: 720 };
+const BR = [
+  { n: 'Take profit +50%', v: '+$754', y: 470, c: '#e2471a', w: 4 },
+  { n: 'My timeline', v: '+$533', y: 570, c: '#f2b84b', w: 3 },
+  { n: 'Trailing stop 20%', v: '+$493', y: 670, c: '#a6e27e', w: 3 },
+  { n: 'Exit on volume fade', v: '+$263', y: 770, c: '#c79bff', w: 3 },
+  { n: 'LP instead of hold', v: '+$143', y: 870, c: '#8fb8ff', w: 3 },
+  { n: 'What actually happened', v: '−26.3%', y: 990, c: 'rgba(239,233,220,.55)', w: 3, dash: true },
+];
+const dTrunk = mk('path', { d: `M120 ${FORK.y} H ${FORK.x}`, stroke: '#efe9dc', 'stroke-width': 4, 'stroke-linecap': 'round' }, dSvg);
+const dPaths = BR.map((b) => mk('path', {
+  d: `M${FORK.x} ${FORK.y} C ${FORK.x + 260} ${FORK.y} ${FORK.x + 300} ${b.y} ${FORK.x + 640} ${b.y}`,
+  stroke: b.c, 'stroke-width': b.w, 'stroke-linecap': 'round', ...(b.dash ? { 'stroke-dasharray': '8 12' } : {}),
+}, dSvg));
+const dNode = mk('circle', { cx: FORK.x, cy: FORK.y, r: 14, fill: '#e2471a' }, dSvg);
+const dRing = mk('circle', { cx: FORK.x, cy: FORK.y, r: 14, fill: 'none', stroke: '#e2471a', 'stroke-width': 2 }, dSvg);
+const dEnds = BR.map((b) => mk('circle', { cx: FORK.x + 640, cy: b.y, r: 7, fill: b.c }, dSvg));
+const dLabs = BR.map((b) => {
+  const d = document.createElement('div');
+  d.className = 'lab';
+  d.innerHTML = `<span class="n">${b.n}</span><span class="v" style="color:${b.dash ? 'var(--down)' : b.c}">${b.v}</span>`;
+  css(d, { left: FORK.x + 680 + 'px', top: b.y - 38 + 'px' });
+  $('#D').appendChild(d);
+  return d;
+});
+const dDecisionLab = document.createElement('div');
+dDecisionLab.className = 'mono';
+dDecisionLab.innerHTML = '<b>●</b>Your decision';
+css(dDecisionLab, { position: 'absolute', left: '120px', top: FORK.y + 34 + 'px' });
+$('#D').appendChild(dDecisionLab);
+const QUESTIONS = ['sold half?', 'used a stop-loss?', 'provided liquidity?', 'exited when volume faded?', 'taken profit at +50%?'];
+
+// path draw helper
+const lenCache = new Map();
+function draw(path, k) {
+  let L = lenCache.get(path);
+  if (L == null) { L = path.getTotalLength(); lenCache.set(path, L); }
+  const dashed = path.getAttribute('stroke-dasharray') && !path.dataset.solid;
+  if (dashed) { path.style.opacity = k > 0 ? 1 : 0; path.style.clipPath = `inset(0 ${(1 - k) * 100}% 0 0)`; return; }
+  path.style.strokeDasharray = L; path.style.strokeDashoffset = L * (1 - k);
+}
+// logo mark (A) uses solid paths with dash patterns added after draw
+const aPaths = { trunk: $('#A .trunk'), b1: $('#A .b1'), b2: $('#A .b2'), b3: $('#A .b3') };
+
+const URL_TEXT = 'what-if-sim.vercel.app';
+const rctx = $('#replay').getContext('2d');
+
+// ---------- render ----------
+window.render = function (t) {
+  for (const id in SC) $('#' + id).style.opacity = sceneEnvelope(id, t);
+  $('#grain').style.transform = `translate(${(Math.floor(t * 24) * 37) % 200 - 100}px, ${(Math.floor(t * 24) * 53) % 200 - 100}px)`;
+
+  // A — logo draws itself, wordmark rises, tagline
+  {
+    const k = (a, b, f = outExpo) => f(p(t, a, b));
+    draw(aPaths.trunk, k(0.15, 0.7));
+    draw(aPaths.b3, k(0.75, 1.5));
+    draw(aPaths.b1, k(0.85, 1.55));
+    draw(aPaths.b2, k(0.95, 1.65));
+    // once drawn, the not-taken branches settle into the dashed style of the real logo
+    for (const [key, done] of [['b1', p(t, 0.85, 1.55)], ['b2', p(t, 0.95, 1.65)]]) {
+      if (done >= 1) css(aPaths[key], { strokeDasharray: '1.5 2.6', strokeDashoffset: 0 });
+    }
+    const node = $('#A .node'), end = $('#A .end');
+    const nk = outBack(p(t, 0.6, 0.95)), ek = outBack(p(t, 1.45, 1.8));
+    node.setAttribute('r', 2.6 * nk); end.setAttribute('r', 1.9 * ek);
+    rise($('#A .w'), outExpo(p(t, 1.4, 2.1)), 60);
+    const ik = outExpo(p(t, 1.65, 2.35));
+    css($('#A .i'), { opacity: ik, transform: `translateY(${(1 - ik) * 60}px) rotate(${(1 - ik) * -8}deg)`, filter: `blur(${(1 - ik) * 8}px)` });
+    rise($('#A .tag'), outCubic(p(t, 2.2, 2.8)), 20);
+    const ex = inOut(p(t, 3.0, 3.75));
+    const mk2 = 1 + 0.12 * p(t, 0, 3.4);
+    css($('#A .mark'), { transform: `scale(${mk2 + ex * 0.6})`, filter: `blur(${ex * 6}px)` });
+  }
+
+  // B — hook copy
+  {
+    const k1 = outExpo(p(t, 3.55, 4.15)), k2 = outExpo(p(t, 4.35, 4.95));
+    const out = inOut(p(t, 5.45, 5.85));
+    rise($('#b1'), k1 * (1 - out), 50); rise($('#b2'), k2 * (1 - out), 50);
+    const k3 = outExpo(p(t, 5.8, 6.5));
+    const big = $('#b3');
+    css(big.children[0], { opacity: k3, transform: `translateY(${(1 - k3) * 80}px) scale(${1.08 - 0.08 * k3})`, transformOrigin: 'left bottom' });
+    const k4 = outExpo(p(t, 6.1, 6.8));
+    css(big.children[1], { opacity: k4, transform: `translateX(${(1 - k4) * -60}px)`, filter: `blur(${(1 - k4) * 10}px)` });
+    draw(bTrunk, outCubic(p(t, 3.6, 5.6)));
+    const fk = outExpo(p(t, 5.6, 6.8));
+    draw(bUp, fk); draw(bDown, fk);
+    bNode.setAttribute('r', 11 * outBack(p(t, 5.5, 5.85)));
+  }
+
+  // C — real replay footage in a tilted card that settles, with decision chips popping
+  {
+    const a = SC.C[0];
+    const ck = outExpo(p(t, a, a + 1.1));
+    const zoom = 1 + 0.05 * inOut(p(t, a + 1, SC.C[1]));
+    css($('#C .card'), {
+      transform: `perspective(2200px) translateY(${(1 - ck) * 120}px) rotateX(${(1 - ck) * 14}deg) rotateY(${(1 - ck) * -10}deg) scale(${(0.92 + 0.08 * ck) * zoom})`,
+    });
+    rise($('#C .mono'), outExpo(p(t, a + 0.2, a + 0.8)), 20);
+    rise($('#C h2'), outExpo(p(t, a + 0.35, a + 1.05)), 40);
+    rise($('#C p'), outExpo(p(t, a + 0.6, a + 1.3)), 20);
+    const fi = Math.round(clamp((t - (a + 0.6)) * 30, 0, REPLAY_N - 1));
+    const im = replayImgs[fi];
+    if (im && im.naturalWidth) {
+      // source is 2160x1500; show the timeline region (left 2/3 + leaderboard) at card size
+      const sw = 2160 * 0.78, sh = sw * (860 / 1220);
+      rctx.drawImage(im, 0, 60, sw, sh, 0, 0, 1220, 860);
+    }
+    const c1 = outBack(p(t, a + 2.6, a + 2.95)), c2 = outBack(p(t, a + 4.3, a + 4.65));
+    css($('#cChip1'), { left: '1240px', top: '210px', opacity: clamp(c1 * 3), transform: `scale(${c1})` });
+    css($('#cChip2'), { left: '1520px', top: '600px', opacity: clamp(c2 * 3), transform: `scale(${c2})` });
+  }
+
+  // D — "What if you'd …" cycling, while the decision forks into ranked alternate histories
+  {
+    const a = SC.D[0];
+    rise($('#D .q1'), outExpo(p(t, a, a + 0.6)), 40);
+    const per = 0.68, local = t - (a + 0.2);
+    const qi = clamp(Math.floor(local / per), 0, QUESTIONS.length - 1);
+    const q2 = $('#q2');
+    q2.textContent = QUESTIONS[qi];
+    const within = local - qi * per;
+    const inK = outExpo(clamp(within / 0.3));
+    const outK = qi < QUESTIONS.length - 1 ? inOut(clamp((within - (per - 0.16)) / 0.16)) : 0;
+    css(q2, { transform: `translateY(${(1 - inK) * 120 - outK * 120}px)`, opacity: local < 0 ? 0 : 1 });
+    draw(dTrunk, outCubic(p(t, a + 0.1, a + 0.9)));
+    dNode.setAttribute('r', 14 * outBack(p(t, a + 0.8, a + 1.1)));
+    const pulse = ((t - a) % 1.2) / 1.2;
+    dRing.setAttribute('r', 14 + 36 * pulse); dRing.setAttribute('opacity', t > a + 1 ? (1 - pulse) * 0.7 : 0);
+    rise(dDecisionLab, outExpo(p(t, a + 0.9, a + 1.4)), 14);
+    BR.forEach((b, i) => {
+      const s = a + 1.0 + i * 0.16;
+      const k = outCubic(p(t, s, s + 1.0));
+      draw(dPaths[i], k);
+      dEnds[i].setAttribute('r', 7 * outBack(p(t, s + 0.9, s + 1.15)));
+      const lk = outExpo(p(t, s + 0.95, s + 1.5));
+      css(dLabs[i], { opacity: lk, transform: `translateX(${(1 - lk) * -24}px)` });
+    });
+  }
+
+  // E — dark → paper wipe across the product
+  {
+    const a = SC.E[0];
+    const ck = outExpo(p(t, a, a + 0.9));
+    css($('#E .card'), { transform: `translateY(${(1 - ck) * 90}px) scale(${0.94 + 0.06 * ck})` });
+    rise($('#E .head'), outExpo(p(t, a + 0.15, a + 0.75)), 20);
+    const pan = inOut(p(t, a, SC.E[1] + FADE));
+    css($('#eDark'), { transform: `translateY(${-pan * 120}px)` });
+    css($('#eLight'), { transform: `translateY(${-pan * 120}px)` });
+    const w = inOut(p(t, a + 1.0, a + 1.9));
+    // diagonal wipe from left to right
+    const x = lerp(-30, 130, w);
+    $('#eLight').style.clipPath = `polygon(0 0, ${x}% 0, ${x - 20}% 100%, 0 100%)`;
+  }
+
+  // F — wallet palette
+  {
+    const a = SC.F[0];
+    const ck = outExpo(p(t, a, a + 0.9));
+    css($('#F .card'), { transform: `perspective(2200px) translateX(${(1 - ck) * -120}px) rotateY(${(1 - ck) * 12}deg)` });
+    const sc = 1 + 0.04 * inOut(p(t, a, SC.F[1] + FADE));
+    css($('#F img'), { transform: `scale(${sc})`, transformOrigin: '50% 30%' });
+    rise($('#F .mono'), outExpo(p(t, a + 0.2, a + 0.8)), 20);
+    rise($('#F h2'), outExpo(p(t, a + 0.35, a + 1.05)), 40);
+    rise($('#F p'), outExpo(p(t, a + 0.6, a + 1.3)), 20);
+  }
+
+  // G — end card with the official link typed out
+  {
+    const a = SC.G[0];
+    const mk3 = outBack(p(t, a, a + 0.6));
+    css($('#G .mark'), { transform: `scale(${mk3})`, opacity: clamp(mk3 * 2) });
+    rise($('#G .w'), outExpo(p(t, a + 0.15, a + 0.85)), 60);
+    rise($('#G .i'), outExpo(p(t, a + 0.35, a + 1.05)), 60);
+    const n = Math.round(URL_TEXT.length * p(t, a + 1.0, a + 2.0));
+    const caret = t < a + 2.6 && Math.floor(t * 2.5) % 2 === 0 ? '<span style="color:var(--signal)">▍</span>' : '<span style="opacity:0">▍</span>';
+    $('#url').innerHTML = URL_TEXT.slice(0, n) + (t > a + 0.9 ? caret : '');
+    const uw = 640 * outExpo(p(t, a + 2.0, a + 2.7));
+    css($('#uline'), { width: uw + 'px', marginLeft: -uw / 2 + 'px' });
+    rise($('#G .by'), outExpo(p(t, a + 2.3, a + 2.9)), 16);
+  }
+};
+window.DURATION = SC.G[1];
+render(0);
+</script>
+</body>
+</html>
